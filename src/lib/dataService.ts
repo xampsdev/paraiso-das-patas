@@ -4,12 +4,34 @@ import { getSupabase, isSupabaseConfigured } from './supabase';
 const LOCAL_STORAGE_DOGS = 'creche_local_dogs_v1';
 const LOCAL_STORAGE_CHECKINS = 'creche_local_checkins_v1';
 
-export function getTodayDateString(): string {
-  const now = new Date();
-  const year = now.getFullYear();
-  const month = String(now.getMonth() + 1).padStart(2, '0');
-  const day = String(now.getDate()).padStart(2, '0');
+const MINUTES_PER_DAY = 24 * 60;
+
+export function formatLocalDateString(date: Date): string {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
   return `${year}-${month}-${day}`;
+}
+
+export function parseLocalDateString(dateStr: string): Date {
+  const [year, month, day] = dateStr.split('-').map((part) => Number.parseInt(part, 10));
+  if (!year || !month || !day) {
+    const now = new Date();
+    return new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  }
+  return new Date(year, month - 1, day);
+}
+
+export function shiftLocalDateString(dateStr: string, offsetDays: number): string {
+  const base = parseLocalDateString(dateStr);
+  const shifted = new Date(base.getFullYear(), base.getMonth(), base.getDate() + offsetDays);
+  return formatLocalDateString(shifted);
+}
+
+export function getTodayDateString(): string {
+  // Calcula YYYY-MM-DD estritamente no fuso local do dispositivo sem conversão UTC
+  const now = new Date();
+  return formatLocalDateString(new Date(now.getFullYear(), now.getMonth(), now.getDate()));
 }
 
 export function getCurrentTimeString(): string {
@@ -29,19 +51,32 @@ export function formatTimeShort(timeString: string | null | undefined): string {
   return timeString;
 }
 
+export class ValidationError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'ValidationError';
+  }
+}
+
+export function parseTimeToMinutes(timeString: string): number {
+  const [rawH = '0', rawM = '0'] = timeString.trim().split(':');
+  const h = Number.parseInt(rawH, 10);
+  const m = Number.parseInt(rawM, 10);
+  if (!Number.isFinite(h) || !Number.isFinite(m)) return 0;
+  return h * 60 + m;
+}
+
 export function calculateDuration(horaEntrada: string, horaSaida: string | null): string {
   if (!horaEntrada) return '';
 
-  const parseToMinutes = (t: string) => {
-    const [h, m] = t.split(':').map(Number);
-    return (h || 0) * 60 + (m || 0);
-  };
-
-  const startMin = parseToMinutes(horaEntrada);
-  const endMin = horaSaida ? parseToMinutes(horaSaida) : parseToMinutes(getCurrentTimeString());
+  const startMin = parseTimeToMinutes(horaEntrada);
+  const endMin = horaSaida ? parseTimeToMinutes(horaSaida) : parseTimeToMinutes(getCurrentTimeString());
 
   let diff = endMin - startMin;
-  if (diff < 0) diff += 24 * 60; // Caso vire a noite
+  // Normaliza cruzamento de meia-noite (ex: 23:30 -> 01:15) no intervalo [0, 1439]
+  if (diff < 0) {
+    diff = ((diff % MINUTES_PER_DAY) + MINUTES_PER_DAY) % MINUTES_PER_DAY;
+  }
 
   const hours = Math.floor(diff / 60);
   const minutes = diff % 60;
@@ -49,6 +84,25 @@ export function calculateDuration(horaEntrada: string, horaSaida: string | null)
   if (hours === 0) return `${minutes}min`;
   if (minutes === 0) return `${hours}h`;
   return `${hours}h ${minutes}m`;
+}
+
+export type DogAlertType = 'MEDICACAO' | 'ATENCAO';
+
+const MEDICACAO_ALERT_REGEX = /remédio|remedio|medica|gotas|comprimido|\d{1,2}h/i;
+const ATENCAO_ALERT_REGEX = /alérgic|alergic|reativo|cuidado|separado|foge/i;
+
+export function parseAlerts(observacoes: string | null): Array<'MEDICACAO' | 'ATENCAO'> {
+  if (!observacoes) return [];
+  const alerts: Array<'MEDICACAO' | 'ATENCAO'> = [];
+
+  if (MEDICACAO_ALERT_REGEX.test(observacoes)) {
+    alerts.push('MEDICACAO');
+  }
+  if (ATENCAO_ALERT_REGEX.test(observacoes)) {
+    alerts.push('ATENCAO');
+  }
+
+  return alerts;
 }
 
 // Initial realistic demo data for local mode
@@ -135,8 +189,8 @@ function getInitialCheckins(): Checkin[] {
 
   const now = new Date();
   pattern.forEach((indices, dayOffset) => {
-    const d = new Date(now.getTime() - dayOffset * 86400000);
-    const dateStr = d.toISOString().split('T')[0];
+    const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - dayOffset);
+    const dateStr = formatLocalDateString(d);
 
     indices.forEach((idx, i) => {
       const dogId = dogIds[idx];
@@ -364,6 +418,19 @@ export async function createCheckin(
   const supabase = getSupabase();
   if (supabase) {
     try {
+      // Barreira de unicidade no backend: impede múltiplos check-ins do mesmo cão na mesma data
+      const { data: existing, error: lookupError } = await supabase
+        .from('checkins')
+        .select('id')
+        .eq('dog_id', dogId)
+        .eq('data', date)
+        .limit(1);
+
+      if (lookupError) throw lookupError;
+      if (existing && existing.length > 0) {
+        throw new ValidationError('Este cão já possui check-in registrado na data atual.');
+      }
+
       const { data, error } = await supabase
         .from('checkins')
         .insert([payload])
@@ -373,11 +440,18 @@ export async function createCheckin(
       if (error) throw error;
       if (data) return data as Checkin;
     } catch (err) {
+      if (err instanceof ValidationError) throw err;
       console.warn('Erro ao criar checkin no Supabase, salvando local:', err);
     }
   }
 
-  // Local fallback
+  // Barreira de unicidade no LocalStorage (creche_local_checkins_v1)
+  const current = getLocalCheckins();
+  const alreadyCheckedIn = current.some((c) => c.dog_id === dogId && c.data === date);
+  if (alreadyCheckedIn) {
+    throw new ValidationError('Este cão já possui check-in registrado na data atual.');
+  }
+
   const dogs = getLocalDogs();
   const dog = dogs.find((d) => d.id === dogId);
   const newCheckin: Checkin = {
@@ -387,7 +461,6 @@ export async function createCheckin(
     created_at: new Date().toISOString(),
   };
 
-  const current = getLocalCheckins();
   current.unshift(newCheckin);
   saveLocalCheckins(current);
   return newCheckin;
@@ -399,10 +472,22 @@ export async function performCheckout(
   observacaoDia?: string
 ): Promise<Checkin> {
   const time = horaSaida || getCurrentTimeString();
+  const exitMinutes = parseTimeToMinutes(time);
 
   const supabase = getSupabase();
   if (supabase) {
     try {
+      const { data: existing, error: lookupError } = await supabase
+        .from('checkins')
+        .select('hora_entrada')
+        .eq('id', checkinId)
+        .single();
+
+      if (lookupError) throw lookupError;
+      if (existing && exitMinutes < parseTimeToMinutes(existing.hora_entrada)) {
+        throw new ValidationError('A hora de saída não pode ser anterior à hora de entrada.');
+      }
+
       const updateData: { hora_saida: string; observacao_dia?: string } = {
         hora_saida: time,
       };
@@ -420,14 +505,19 @@ export async function performCheckout(
       if (error) throw error;
       if (data) return data as Checkin;
     } catch (err) {
+      if (err instanceof ValidationError) throw err;
       console.warn('Erro ao realizar checkout no Supabase, atualizando local:', err);
     }
   }
 
-  // Local fallback
+  // Local fallback (creche_local_checkins_v1)
   const current = getLocalCheckins();
   const index = current.findIndex((c) => c.id === checkinId);
   if (index >= 0) {
+    if (exitMinutes < parseTimeToMinutes(current[index].hora_entrada)) {
+      throw new ValidationError('A hora de saída não pode ser anterior à hora de entrada.');
+    }
+
     current[index] = {
       ...current[index],
       hora_saida: time,
@@ -551,22 +641,24 @@ const WEEKDAY_FULL = [
 export async function fetchLast7DaysAttendance(
   referenceDateStr?: string
 ): Promise<DailyAttendanceStat[]> {
-  const ref = referenceDateStr ? new Date(`${referenceDateStr}T12:00:00`) : new Date();
   const todayStr = getTodayDateString();
+  const refDate = parseLocalDateString(referenceDateStr || todayStr);
+  const refYear = refDate.getFullYear();
+  const refMonth = refDate.getMonth();
+  const refDay = refDate.getDate();
 
-  // Gerar os últimos 7 dias em ordem cronológica (d-6 até d)
+  // Gera janela cronológica [d-6 .. d] via calendário local (imune a deslocamento UTC/DST)
   const dateList: { dateStr: string; dateObj: Date }[] = [];
   for (let i = 6; i >= 0; i--) {
-    const d = new Date(ref.getTime() - i * 86400000);
-    const dateStr = d.toISOString().split('T')[0];
-    dateList.push({ dateStr, dateObj: d });
+    const dateObj = new Date(refYear, refMonth, refDay - i);
+    dateList.push({ dateStr: formatLocalDateString(dateObj), dateObj });
   }
 
   const startDateStr = dateList[0].dateStr;
   const endDateStr = dateList[dateList.length - 1].dateStr;
 
   const countMap = new Map<string, number>();
-  dateList.forEach((d) => countMap.set(d.dateStr, 0));
+  dateList.forEach(({ dateStr }) => countMap.set(dateStr, 0));
 
   const supabase = getSupabase();
   let fetchedFromSupabase = false;
@@ -581,10 +673,10 @@ export async function fetchLast7DaysAttendance(
 
       if (!error && data) {
         fetchedFromSupabase = true;
-        // Conta cães por dia
         data.forEach((chk: { data: string }) => {
-          if (countMap.has(chk.data)) {
-            countMap.set(chk.data, (countMap.get(chk.data) || 0) + 1);
+          const current = countMap.get(chk.data);
+          if (current !== undefined) {
+            countMap.set(chk.data, current + 1);
           }
         });
       }
@@ -596,20 +688,20 @@ export async function fetchLast7DaysAttendance(
   if (!fetchedFromSupabase) {
     const local = getLocalCheckins();
     local.forEach((chk) => {
-      if (countMap.has(chk.data)) {
-        countMap.set(chk.data, (countMap.get(chk.data) || 0) + 1);
+      const current = countMap.get(chk.data);
+      if (current !== undefined) {
+        countMap.set(chk.data, current + 1);
       }
     });
   }
 
-  // Descobrir maior contagem para destacar o dia de maior pico
   let maxCount = 0;
   countMap.forEach((cnt) => {
     if (cnt > maxCount) maxCount = cnt;
   });
 
   return dateList.map(({ dateStr, dateObj }) => {
-    const count = countMap.get(dateStr) || 0;
+    const count = countMap.get(dateStr) ?? 0;
     const day = String(dateObj.getDate()).padStart(2, '0');
     const month = String(dateObj.getMonth() + 1).padStart(2, '0');
     const dayOfWeekIdx = dateObj.getDay();

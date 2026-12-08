@@ -1,7 +1,12 @@
 import React, { useState } from 'react';
-import { LogOut, Clock, X, Check, Heart, Sparkles } from 'lucide-react';
+import { LogOut, Clock, X, Check, Sparkles, AlertCircle } from 'lucide-react';
 import { Dog, Checkin } from '../types';
-import { getCurrentTimeString, formatTimeShort, calculateDuration } from '../lib/dataService';
+import {
+  getCurrentTimeString,
+  formatTimeShort,
+  calculateDuration,
+  parseTimeToMinutes,
+} from '../lib/dataService';
 
 interface CheckoutModalProps {
   isOpen: boolean;
@@ -30,28 +35,64 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
   const [horaSaida, setHoraSaida] = useState(() => getCurrentTimeString().substring(0, 5));
   const [observacao, setObservacao] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [timeError, setTimeError] = useState<string | null>(null);
 
   React.useEffect(() => {
     if (checkin) {
       setObservacao(checkin.observacao_dia || '');
-      setHoraSaida(getCurrentTimeString().substring(0, 5));
+      setHoraSaida(
+        checkin.hora_saida
+          ? formatTimeShort(checkin.hora_saida)
+          : getCurrentTimeString().substring(0, 5)
+      );
+      setTimeError(null);
     }
   }, [checkin, isOpen]);
 
-  const duration = checkin
-    ? calculateDuration(checkin.hora_entrada, horaSaida + ':00')
-    : '';
+  const entryMinutes = checkin ? parseTimeToMinutes(formatTimeShort(checkin.hora_entrada)) : 0;
+  const exitMinutes = horaSaida ? parseTimeToMinutes(horaSaida) : 0;
+  const isExitBeforeEntry = Boolean(checkin && horaSaida && exitMinutes < entryMinutes);
+
+  const duration =
+    checkin && !isExitBeforeEntry
+      ? calculateDuration(checkin.hora_entrada, `${horaSaida}:00`)
+      : '';
+
+  const handleExitTimeChange = (value: string) => {
+    setHoraSaida(value);
+    if (checkin && value && parseTimeToMinutes(value) < entryMinutes) {
+      setTimeError(
+        `A hora de saída (${value}) não pode ser anterior à entrada (${formatTimeShort(checkin.hora_entrada)}).`
+      );
+    } else {
+      setTimeError(null);
+    }
+  };
 
   const handleTagClick = (tag: string) => {
     if (observacao.includes(tag)) {
-      setObservacao(observacao.replace(tag, '').replace(/,\s*,/g, ',').replace(/^,\s*|\s*,$/g, '').trim());
+      setObservacao(
+        observacao.replace(tag, '').replace(/,\s*,/g, ',').replace(/^,\s*|\s*,$/g, '').trim()
+      );
     } else {
       setObservacao(observacao ? `${observacao}, ${tag}` : tag);
     }
   };
 
-  const handleConfirm = async () => {
+  const performCheckout = async () => {
     if (!checkin) return;
+
+    const entradaMin = parseTimeToMinutes(formatTimeShort(checkin.hora_entrada));
+    const saidaMin = parseTimeToMinutes(horaSaida);
+
+    if (!horaSaida || saidaMin < entradaMin) {
+      setTimeError(
+        `A hora de saída (${horaSaida || '--:--'}) não pode ser anterior à entrada (${formatTimeShort(checkin.hora_entrada)}).`
+      );
+      return;
+    }
+
+    setTimeError(null);
     setIsSubmitting(true);
     try {
       const fullExitTime = horaSaida.length === 5 ? `${horaSaida}:00` : horaSaida;
@@ -63,6 +104,12 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
   };
 
   if (!isOpen || !dog || !checkin) return null;
+
+  const activeError =
+    timeError ||
+    (isExitBeforeEntry
+      ? `A hora de saída (${horaSaida}) não pode ser anterior à entrada (${formatTimeShort(checkin.hora_entrada)}).`
+      : null);
 
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/70 backdrop-blur-sm p-4 animate-in fade-in">
@@ -118,16 +165,37 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
               <input
                 type="time"
                 value={horaSaida}
-                onChange={(e) => setHoraSaida(e.target.value)}
-                className="w-full text-base font-extrabold text-[#142e53] dark:text-[#fffe42] bg-white dark:bg-[#091424] border border-slate-300 dark:border-[#1e3a63] rounded-lg px-2 py-0.5 mt-0.5 focus:outline-none focus:ring-2 focus:ring-[#142e53] dark:focus:ring-[#fffe42]"
+                aria-invalid={Boolean(activeError)}
+                onChange={(e) => handleExitTimeChange(e.target.value)}
+                className={`w-full text-base font-extrabold text-[#142e53] dark:text-[#fffe42] bg-white dark:bg-[#091424] border rounded-lg px-2 py-0.5 mt-0.5 focus:outline-none focus:ring-2 ${
+                  activeError
+                    ? 'border-red-400 focus:ring-red-400'
+                    : 'border-slate-300 dark:border-[#1e3a63] focus:ring-[#142e53] dark:focus:ring-[#fffe42]'
+                }`}
               />
             </div>
 
+            {activeError && (
+              <div
+                role="alert"
+                className="col-span-2 flex items-start gap-2 rounded-xl bg-red-950/30 border border-red-400/40 px-3 py-2 text-xs font-extrabold text-red-400"
+              >
+                <AlertCircle className="w-4 h-4 flex-shrink-0 mt-0.5 text-red-400" />
+                <span>{activeError}</span>
+              </div>
+            )}
+
             <div className="col-span-2 pt-2 border-t border-slate-200 dark:border-[#1e3a63] flex items-center justify-between">
               <span className="text-xs text-slate-600 dark:text-slate-300 font-medium">Tempo de permanência:</span>
-              <span className="px-2.5 py-1 rounded-full bg-[#142e53] dark:bg-[#1a3860] text-[#fffe42] font-black text-xs shadow-sm border border-transparent dark:border-[#fffe42]/20">
-                ⏳ {duration}
-              </span>
+              {activeError ? (
+                <span className="px-2.5 py-1 rounded-full bg-red-950/40 border border-red-400/40 text-xs font-extrabold text-red-400">
+                  Horário inválido
+                </span>
+              ) : (
+                <span className="px-2.5 py-1 rounded-full bg-[#142e53] dark:bg-[#1a3860] text-[#fffe42] font-black text-xs shadow-sm border border-transparent dark:border-[#fffe42]/20">
+                  ⏳ {duration}
+                </span>
+              )}
             </div>
           </div>
 
@@ -185,9 +253,9 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
             </button>
             <button
               type="button"
-              onClick={handleConfirm}
-              disabled={isSubmitting}
-              className="w-2/3 py-3 rounded-2xl bg-[#fffe42] hover:bg-yellow-300 text-[#142e53] font-black text-sm shadow-lg flex items-center justify-center gap-2 transition active:scale-95 disabled:opacity-50"
+              onClick={performCheckout}
+              disabled={isSubmitting || Boolean(activeError)}
+              className="w-2/3 py-3 rounded-2xl bg-[#fffe42] hover:bg-yellow-300 text-[#142e53] font-black text-sm shadow-lg flex items-center justify-center gap-2 transition active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed"
             >
               <Check className="w-5 h-5 stroke-[3]" />
               <span>{isSubmitting ? 'Finalizando...' : 'Confirmar Saída'}</span>

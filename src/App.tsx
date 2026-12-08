@@ -27,21 +27,20 @@ import { HistoryView } from './components/HistoryView';
 import { CheckoutModal } from './components/CheckoutModal';
 import { DailyNotesModal } from './components/DailyNotesModal';
 import { DogModal } from './components/DogModal';
-import { SupabaseSettingsModal } from './components/SupabaseSettingsModal';
+import { ConfigView } from './components/ConfigView';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { ReportExportModal } from './components/ReportExportModal';
-import { Check, Info } from 'lucide-react';
+import { Check } from 'lucide-react';
 
 export default function App() {
-  const [activeScreen, setActiveScreen] = useState<'painel' | 'caes' | 'historico'>('painel');
   const [dogs, setDogs] = useState<Dog[]>([]);
   const [todayCheckins, setTodayCheckins] = useState<Checkin[]>([]);
   const [selectedDate, setSelectedDate] = useState<string>(getTodayDateString());
   const [historyCheckins, setHistoryCheckins] = useState<Checkin[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
 
-  // Modals
-  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  // Bottom-Sheet secondary views (DailyPanel permanece estático ao fundo)
+  const [activeSheet, setActiveSheet] = useState<'caes' | 'historico' | 'config' | null>(null);
   const [isDogModalOpen, setIsDogModalOpen] = useState(false);
   const [isDailyExportModalOpen, setIsDailyExportModalOpen] = useState(false);
   const [editingDog, setEditingDog] = useState<Dog | null>(null);
@@ -206,70 +205,45 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen bg-[#f8fafc] dark:bg-[#07101d] text-slate-800 dark:text-slate-100 flex flex-col antialiased selection:bg-[#fffe42] selection:text-[#142e53] transition-colors">
+    <div className="min-h-screen bg-[#f8fafc] dark:bg-[#07101d] text-slate-900 dark:text-white flex flex-col antialiased selection:bg-[#fffe42] selection:text-[#07101d]">
       {/* Top Header */}
       <Navbar
-        onOpenSettings={() => setIsSettingsOpen(true)}
+        onOpenSettings={() => setActiveSheet('config')}
         onOpenNewDog={() => {
           setEditingDog(null);
           setIsDogModalOpen(true);
         }}
-        activeScreen={activeScreen}
+        activeScreen={activeSheet === 'caes' ? 'caes' : activeSheet === 'historico' ? 'historico' : 'painel'}
       />
 
-      {/* Main Content Area (Mobile Optimized with Bottom Nav Clearance) */}
+      {/* Radar Estático Principal (DailyPanel sempre montado ao fundo) */}
       <main className="flex-1 max-w-3xl w-full mx-auto p-4 sm:p-5 pb-24 sm:pb-28">
-        {activeScreen === 'painel' && (
-          <DailyPanel
-            dogs={dogs}
-            todayCheckins={todayCheckins}
-            selectedDate={selectedDate}
-            isToday={selectedDate === getTodayDateString()}
-            isLoading={isLoading}
-            onCheckinClick={handleFastCheckin}
-            onCheckoutClick={(dog, checkin) => setCheckoutData({ dog, checkin })}
-            onEditNotesClick={(dog, checkin) => setNotesData({ dog, checkin })}
-            onNewDogClick={() => {
-              setEditingDog(null);
-              setIsDogModalOpen(true);
-            }}
-            onRefresh={loadData}
-            onExportReport={() => setIsDailyExportModalOpen(true)}
-          />
-        )}
-
-        {activeScreen === 'caes' && (
-          <DogDirectory
-            dogs={dogs}
-            onNewDogClick={() => {
-              setEditingDog(null);
-              setIsDogModalOpen(true);
-            }}
-            onEditDogClick={(dog) => {
-              setEditingDog(dog);
-              setIsDogModalOpen(true);
-            }}
-          />
-        )}
-
-        {activeScreen === 'historico' && (
-          <HistoryView
-            selectedDate={selectedDate}
-            onDateChange={handleDateChange}
-            checkins={historyCheckins}
-            dogs={dogs}
-            isLoading={isLoading}
-            onEditCheckin={(dog, checkin) => setCheckoutData({ dog, checkin })}
-            onDeleteCheckin={handleDeleteCheckin}
-          />
-        )}
+        <DailyPanel
+          dogs={dogs}
+          todayCheckins={todayCheckins}
+          selectedDate={selectedDate}
+          isToday={selectedDate === getTodayDateString()}
+          isLoading={isLoading}
+          onCheckinClick={handleFastCheckin}
+          onCheckoutClick={(dog, checkin) => setCheckoutData({ dog, checkin })}
+          onEditNotesClick={(dog, checkin) => setNotesData({ dog, checkin })}
+          onNewDogClick={() => {
+            setEditingDog(null);
+            setIsDogModalOpen(true);
+          }}
+          onRefresh={loadData}
+          onExportReport={() => setIsDailyExportModalOpen(true)}
+        />
       </main>
 
       {/* Bottom Mobile Navigation Bar */}
       <BottomNav
-        activeScreen={activeScreen}
-        onSelectScreen={setActiveScreen}
-        onOpenSettings={() => setIsSettingsOpen(true)}
+        activeScreen={activeSheet === 'caes' ? 'caes' : activeSheet === 'historico' ? 'historico' : 'painel'}
+        onSelectScreen={(screen) => {
+          if (screen === 'painel') setActiveSheet(null);
+          else setActiveSheet(screen);
+        }}
+        onOpenSettings={() => setActiveSheet('config')}
         activeDogsCount={dogs.filter((d) => d.ativo).length}
       />
 
@@ -280,22 +254,55 @@ export default function App() {
       {toastMessage && (
         <aside
           aria-label="Notificações do sistema"
-          className="fixed bottom-20 left-4 right-4 z-50 mx-auto max-w-md flex items-center justify-between gap-2 rounded-2xl bg-[#142e53] text-[#fffe42] px-4 py-3 text-xs sm:text-sm font-extrabold shadow-2xl border border-[#fffe42]/30 animate-in slide-in-from-bottom-5 duration-200"
+          className="fixed bottom-20 left-4 right-4 z-50 mx-auto max-w-md flex items-center justify-between gap-2 rounded-2xl bg-[#142e53] dark:bg-[#0d1c31] text-white px-4 py-3 text-xs sm:text-sm font-extrabold shadow-2xl border-2 border-[#fffe42] animate-in slide-in-from-bottom-5 duration-200"
         >
           <div className="flex items-center gap-2">
-            <Check className="w-4 h-4 stroke-[3] text-emerald-400" />
+            <Check className="w-4 h-4 stroke-[3] text-emerald-500" />
             <span>{toastMessage}</span>
           </div>
           <button
             onClick={() => setToastMessage(null)}
-            className="text-white/60 hover:text-white p-1 text-xs"
+            className="text-white hover:text-[#fffe42] p-1 text-xs font-black"
           >
             ✕
           </button>
         </aside>
       )}
 
-      {/* Modals */}
+      {/* Secondary Bottom-Sheets sobre o DailyPanel estático */}
+      <DogDirectory
+        isOpen={activeSheet === 'caes'}
+        onClose={() => setActiveSheet(null)}
+        dogs={dogs}
+        onNewDogClick={() => {
+          setEditingDog(null);
+          setIsDogModalOpen(true);
+        }}
+        onEditDogClick={(dog) => {
+          setEditingDog(dog);
+          setIsDogModalOpen(true);
+        }}
+      />
+
+      <HistoryView
+        isOpen={activeSheet === 'historico'}
+        onClose={() => setActiveSheet(null)}
+        selectedDate={selectedDate}
+        onDateChange={handleDateChange}
+        checkins={historyCheckins}
+        dogs={dogs}
+        isLoading={isLoading}
+        onEditCheckin={(dog, checkin) => setCheckoutData({ dog, checkin })}
+        onDeleteCheckin={handleDeleteCheckin}
+      />
+
+      <ConfigView
+        isOpen={activeSheet === 'config'}
+        onClose={() => setActiveSheet(null)}
+        onConfigChanged={loadData}
+      />
+
+      {/* Action Modals (empilhados acima dos Bottom-Sheets secundários) */}
       {checkoutData && (
         <CheckoutModal
           isOpen={true}
@@ -326,14 +333,6 @@ export default function App() {
           }}
           onSave={handleSaveDog}
           onDelete={handleDeleteDog}
-        />
-      )}
-
-      {isSettingsOpen && (
-        <SupabaseSettingsModal
-          isOpen={true}
-          onClose={() => setIsSettingsOpen(false)}
-          onConfigChanged={loadData}
         />
       )}
 

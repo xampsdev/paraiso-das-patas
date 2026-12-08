@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Dog as DogIcon, X, Check, Trash2, Phone, User, FileText, ToggleLeft, ToggleRight } from 'lucide-react';
 import { Dog } from '../types';
+import { ConfirmModal } from './ConfirmModal';
 
 interface DogModalProps {
   isOpen: boolean;
@@ -24,6 +25,7 @@ export const DogModal: React.FC<DogModalProps> = ({
   const [ativo, setAtivo] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
+  const [isDeleteConfirmOpen, setIsDeleteConfirmOpen] = useState(false);
 
   useEffect(() => {
     if (dogToEdit) {
@@ -40,6 +42,7 @@ export const DogModal: React.FC<DogModalProps> = ({
       setAtivo(true);
     }
     setErrorMsg('');
+    setIsDeleteConfirmOpen(false);
   }, [dogToEdit, isOpen]);
 
   // Phone mask for Brazilian numbers
@@ -95,79 +98,97 @@ export const DogModal: React.FC<DogModalProps> = ({
     }
   };
 
-  const handleDelete = async () => {
+  const handleConfirmDelete = async () => {
     if (!dogToEdit || !onDelete) return;
-    if (window.confirm(`Tem certeza que deseja remover o cadastro de ${dogToEdit.nome}?`)) {
-      setIsSubmitting(true);
-      try {
-        await onDelete(dogToEdit.id);
-        onClose();
-      } catch (err: unknown) {
-        const msg = err instanceof Error ? err.message : 'Erro ao deletar';
-        setErrorMsg(msg);
-      } finally {
-        setIsSubmitting(false);
-      }
+    setIsSubmitting(true);
+    try {
+      await onDelete(dogToEdit.id);
+      setIsDeleteConfirmOpen(false);
+      onClose();
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Erro ao deletar';
+      setErrorMsg(msg);
+      setIsDeleteConfirmOpen(false);
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/70 backdrop-blur-sm p-4 animate-in fade-in">
-      <div className="w-full max-w-md rounded-3xl bg-white dark:bg-[#0d1c31] shadow-2xl text-slate-800 dark:text-slate-100 border border-slate-100 dark:border-[#1b3356] overflow-hidden transform transition-all">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="dog-modal-title"
+      onClick={onClose}
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/90 p-0 sm:p-4"
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="w-full max-w-md bg-[#0d1c31] border-t border-slate-700 sm:border rounded-t-3xl sm:rounded-3xl p-5 mb-0 sm:mb-auto overflow-y-auto max-h-[90vh] shadow-2xl text-white"
+      >
+        {/* Handle visual mobile-native */}
+        <div
+          aria-hidden="true"
+          className="w-12 h-1.5 rounded-full bg-slate-600 mx-auto mb-4"
+        />
+
         {/* Header */}
-        <div className="bg-[#142e53] dark:bg-[#091424] text-white p-5 flex justify-between items-center border-b border-[#0c1d35] dark:border-[#1b3356]">
+        <div className="flex justify-between items-center pb-4 mb-4 border-b border-slate-700">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-[#fffe42] text-[#142e53] flex items-center justify-center font-black">
+            <div className="w-10 h-10 rounded-2xl bg-[#fffe42] text-[#07101d] flex items-center justify-center font-black">
               <DogIcon className="w-5 h-5 stroke-[2.5]" />
             </div>
             <div>
-              <h3 className="text-lg font-black tracking-tight text-white">
+              <h3 id="dog-modal-title" className="text-lg font-black tracking-tight text-white">
                 {dogToEdit ? `Editar ${dogToEdit.nome}` : 'Cadastrar Novo Cão'}
               </h3>
-              <p className="text-xs text-slate-200 dark:text-slate-300">
+              <p className="text-xs text-slate-300">
                 {dogToEdit ? 'Atualize os dados e contatos' : 'Adicione o pet à lista da creche'}
               </p>
             </div>
           </div>
           <button
+            type="button"
             onClick={onClose}
-            className="p-1 rounded-full text-white/70 hover:text-white hover:bg-white/10"
+            aria-label="Fechar modal"
+            className="p-2 rounded-full text-slate-300 hover:text-white bg-[#07101d] border border-slate-700 transition"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
         {/* Form Body */}
-        <form onSubmit={handleSubmit} className="p-5 space-y-4">
+        <form onSubmit={handleSubmit} className="space-y-4">
           {errorMsg && (
-            <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 text-xs font-semibold border border-rose-200 dark:border-rose-800">
+            <div
+              role="alert"
+              className="p-3 rounded-xl bg-red-950 text-red-400 text-xs font-extrabold border border-red-500"
+            >
               {errorMsg}
             </div>
           )}
 
           {/* Nome do cão */}
           <div>
-            <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1 flex items-center gap-1.5">
+            <label className="block text-xs font-extrabold text-white mb-1 flex items-center gap-1.5">
               <span>Nome do Cão *</span>
             </label>
-            <div className="relative">
-              <input
-                type="text"
-                required
-                value={nome}
-                onChange={(e) => setNome(e.target.value)}
-                placeholder="Ex: Thor, Mel, Pipoca..."
-                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-[#1e3a63] bg-white dark:bg-[#12243d] text-slate-800 dark:text-white text-sm font-medium focus:outline-none focus:ring-2 focus:ring-[#142e53] dark:focus:ring-[#fffe42]"
-              />
-            </div>
+            <input
+              type="text"
+              required
+              value={nome}
+              onChange={(e) => setNome(e.target.value)}
+              placeholder="Ex: Thor, Mel, Pipoca..."
+              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-700 bg-[#07101d] text-white placeholder-slate-400 text-sm font-bold focus:outline-none focus:border-[#fffe42]"
+            />
           </div>
 
           {/* Nome do Tutor */}
           <div>
-            <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1 flex items-center gap-1.5">
-              <User className="w-3.5 h-3.5 text-slate-400" />
+            <label className="block text-xs font-extrabold text-white mb-1 flex items-center gap-1.5">
+              <User className="w-3.5 h-3.5 text-slate-300" />
               <span>Nome do Tutor(a) *</span>
             </label>
             <input
@@ -176,14 +197,14 @@ export const DogModal: React.FC<DogModalProps> = ({
               value={tutorNome}
               onChange={(e) => setTutorNome(e.target.value)}
               placeholder="Ex: Carlos Silva"
-              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-[#1e3a63] bg-white dark:bg-[#12243d] text-slate-800 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-[#142e53] dark:focus:ring-[#fffe42]"
+              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-700 bg-[#07101d] text-white placeholder-slate-400 text-sm font-bold focus:outline-none focus:border-[#fffe42]"
             />
           </div>
 
           {/* Telefone / WhatsApp */}
           <div>
-            <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1 flex items-center gap-1.5">
-              <Phone className="w-3.5 h-3.5 text-slate-400" />
+            <label className="block text-xs font-extrabold text-white mb-1 flex items-center gap-1.5">
+              <Phone className="w-3.5 h-3.5 text-slate-300" />
               <span>Telefone / WhatsApp *</span>
             </label>
             <input
@@ -192,42 +213,43 @@ export const DogModal: React.FC<DogModalProps> = ({
               value={telefone}
               onChange={(e) => handlePhoneChange(e.target.value)}
               placeholder="(11) 98765-4321"
-              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-[#1e3a63] bg-white dark:bg-[#12243d] text-slate-800 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-[#142e53] dark:focus:ring-[#fffe42]"
+              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-700 bg-[#07101d] text-white placeholder-slate-400 text-sm font-bold focus:outline-none focus:border-[#fffe42]"
             />
           </div>
 
           {/* Observações */}
           <div>
-            <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1 flex items-center gap-1.5">
-              <FileText className="w-3.5 h-3.5 text-slate-400" />
-              <span>Observações Fixo (Saúde, Alergias, Ração, Medicamentos)</span>
+            <label className="block text-xs font-extrabold text-white mb-1 flex items-center gap-1.5">
+              <FileText className="w-3.5 h-3.5 text-slate-300" />
+              <span>Observações Fixas (Saúde, Alergias, Ração, Medicamentos)</span>
             </label>
             <textarea
               rows={2}
               value={observacoes}
               onChange={(e) => setObservacoes(e.target.value)}
               placeholder="Ex: Alérgico a frango, toma remédio às 14h, sociável com outros cães..."
-              className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-[#1e3a63] bg-white dark:bg-[#12243d] text-slate-800 dark:text-white text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-[#142e53] dark:focus:ring-[#fffe42]"
+              className="w-full px-3 py-2 rounded-xl border border-slate-700 bg-[#07101d] text-white placeholder-slate-400 text-xs sm:text-sm font-medium focus:outline-none focus:border-[#fffe42]"
             />
           </div>
 
           {/* Status Ativo / Inativo */}
-          <div className="flex items-center justify-between p-3 rounded-xl bg-slate-50 dark:bg-[#12243d] border border-slate-200 dark:border-[#1e3a63]">
+          <div className="flex items-center justify-between p-3 rounded-xl bg-[#07101d] border border-slate-700">
             <div>
-              <span className="font-bold text-xs text-slate-800 dark:text-slate-200">Status do Cão</span>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+              <span className="font-extrabold text-xs text-white">Status do Cão</span>
+              <p className="text-[11px] text-slate-300">
                 {ativo ? 'Cão ativo (aparece no painel diário)' : 'Inativo (arquivado temporariamente)'}
               </p>
             </div>
             <button
               type="button"
               onClick={() => setAtivo(!ativo)}
-              className="text-[#142e53] focus:outline-none"
+              aria-label="Alternar status ativo"
+              className="focus:outline-none"
             >
               {ativo ? (
                 <ToggleRight className="w-8 h-8 text-emerald-500" />
               ) : (
-                <ToggleLeft className="w-8 h-8 text-slate-400 dark:text-slate-500" />
+                <ToggleLeft className="w-8 h-8 text-slate-500" />
               )}
             </button>
           </div>
@@ -237,9 +259,9 @@ export const DogModal: React.FC<DogModalProps> = ({
             {dogToEdit && onDelete && (
               <button
                 type="button"
-                onClick={handleDelete}
+                onClick={() => setIsDeleteConfirmOpen(true)}
                 disabled={isSubmitting}
-                className="p-3 rounded-2xl bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-900/40 transition active:scale-95"
+                className="p-3 rounded-2xl bg-red-500 hover:bg-red-400 text-white transition active:scale-95 disabled:opacity-50"
                 title="Excluir cão"
               >
                 <Trash2 className="w-5 h-5" />
@@ -250,7 +272,7 @@ export const DogModal: React.FC<DogModalProps> = ({
               type="button"
               onClick={onClose}
               disabled={isSubmitting}
-              className="flex-1 py-3 rounded-2xl border border-slate-200 dark:border-[#1e3a63] bg-white dark:bg-[#12243d] text-slate-600 dark:text-slate-300 font-bold text-sm hover:bg-slate-50 dark:hover:bg-[#182f4e] transition active:scale-95"
+              className="flex-1 py-3 rounded-2xl border border-slate-700 bg-[#07101d] text-white font-bold text-sm hover:bg-slate-800 transition active:scale-95"
             >
               Cancelar
             </button>
@@ -258,7 +280,7 @@ export const DogModal: React.FC<DogModalProps> = ({
             <button
               type="submit"
               disabled={isSubmitting}
-              className="flex-1 py-3 rounded-2xl bg-[#fffe42] hover:bg-yellow-300 text-[#142e53] font-black text-sm shadow-md flex items-center justify-center gap-1.5 transition active:scale-95 disabled:opacity-50"
+              className="flex-1 py-3 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-[#07101d] font-black text-sm shadow-md flex items-center justify-center gap-1.5 transition active:scale-95 disabled:opacity-50"
             >
               <Check className="w-4 h-4 stroke-[3]" />
               <span>{isSubmitting ? 'Salvando...' : dogToEdit ? 'Atualizar' : 'Cadastrar'}</span>
@@ -266,6 +288,18 @@ export const DogModal: React.FC<DogModalProps> = ({
           </div>
         </form>
       </div>
+
+      <ConfirmModal
+        isOpen={isDeleteConfirmOpen}
+        title="Remover Cadastro"
+        description={`Tem certeza que deseja remover o cadastro de ${dogToEdit?.nome || 'este cão'}? Todos os check-ins locais vinculados também serão excluídos.`}
+        confirmLabel="Excluir Cão"
+        cancelLabel="Cancelar"
+        variant="danger"
+        isLoading={isSubmitting}
+        onConfirm={handleConfirmDelete}
+        onCancel={() => setIsDeleteConfirmOpen(false)}
+      />
     </div>
   );
 };

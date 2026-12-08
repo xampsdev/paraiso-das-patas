@@ -10,7 +10,6 @@ import {
   Download,
   Calendar,
   MessageCircle,
-  ExternalLink,
   Loader2
 } from 'lucide-react';
 import { Checkin, Dog } from '../types';
@@ -39,6 +38,7 @@ export const ReportExportModal: React.FC<ReportExportModalProps> = ({
   dogs
 }) => {
   const [copied, setCopied] = useState(false);
+  const [shareFeedback, setShareFeedback] = useState<'shared' | 'downloaded' | null>(null);
   const [activeTab, setActiveTab] = useState<'opcoes' | 'preview'>('opcoes');
   const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
   const [pdfSuccess, setPdfSuccess] = useState(false);
@@ -51,6 +51,24 @@ export const ReportExportModal: React.FC<ReportExportModalProps> = ({
   const displayDate = formatDateBR(selectedDate);
   const { total, noEspaco, concluidos } = generateReportSummary(checkins);
   const whatsappText = generateWhatsAppText(selectedDate, checkins, dogMap);
+  const supportsWebShare =
+    typeof navigator !== 'undefined' && typeof navigator.share === 'function';
+
+  const triggerTextDownloadFallback = () => {
+    const blob = new Blob([whatsappText], { type: 'text/plain;charset=utf-8;' });
+    const blobUrl = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = blobUrl;
+    link.download = `relatorio-presenca-${selectedDate}.txt`;
+    link.rel = 'noopener';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(blobUrl);
+
+    setShareFeedback('downloaded');
+    setTimeout(() => setShareFeedback(null), 2200);
+  };
 
   const handleCopyText = async () => {
     await navigator.clipboard.writeText(whatsappText);
@@ -58,9 +76,26 @@ export const ReportExportModal: React.FC<ReportExportModalProps> = ({
     setTimeout(() => setCopied(false), 2200);
   };
 
-  const handleOpenWhatsApp = () => {
-    const encoded = encodeURIComponent(whatsappText);
-    window.open(`https://api.whatsapp.com/send?text=${encoded}`, '_blank');
+  const handleShareReportText = async () => {
+    if (supportsWebShare) {
+      try {
+        await navigator.share({
+          title: `Relatório de Presença - ${displayDate}`,
+          text: whatsappText,
+        });
+        setShareFeedback('shared');
+        setTimeout(() => setShareFeedback(null), 2200);
+        return;
+      } catch (err: unknown) {
+        // Usuário cancelou o menu nativo de compartilhamento
+        if (err instanceof DOMException && err.name === 'AbortError') {
+          return;
+        }
+      }
+    }
+
+    // Fallback de download direto via Blob URL (seguro em PWA standalone e iframes)
+    triggerTextDownloadFallback();
   };
 
   const handleExportCSV = () => {
@@ -256,12 +291,30 @@ export const ReportExportModal: React.FC<ReportExportModalProps> = ({
                 </div>
                 <div className="flex items-center gap-2">
                   <button
-                    onClick={handleOpenWhatsApp}
+                    onClick={handleShareReportText}
                     className="flex-1 py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center justify-center gap-1.5 transition active:scale-95 shadow-xs"
-                    title="Abrir no aplicativo do WhatsApp"
+                    title={
+                      supportsWebShare
+                        ? 'Compartilhar via menu nativo do dispositivo (WhatsApp, etc.)'
+                        : 'Baixar relatório em arquivo de texto (.TXT)'
+                    }
                   >
-                    <ExternalLink className="w-3.5 h-3.5" />
-                    <span>WhatsApp</span>
+                    {shareFeedback ? (
+                      <>
+                        <Check className="w-3.5 h-3.5 stroke-[3]" />
+                        <span>{shareFeedback === 'shared' ? 'Compartilhado!' : 'TXT Baixado!'}</span>
+                      </>
+                    ) : supportsWebShare ? (
+                      <>
+                        <Share2 className="w-3.5 h-3.5" />
+                        <span>Compartilhar</span>
+                      </>
+                    ) : (
+                      <>
+                        <Download className="w-3.5 h-3.5" />
+                        <span>Baixar .TXT</span>
+                      </>
+                    )}
                   </button>
                   <button
                     onClick={handleCopyText}

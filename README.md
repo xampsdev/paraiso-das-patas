@@ -1,4 +1,4 @@
-# CrecheCanina - Presença (Paraíso das Patas)
+# Creche Canina - Controle de Presença
 
 ![React 19](https://img.shields.io/badge/React-19-142e53?style=flat-square&logo=react&logoColor=fffe42)
 ![TypeScript](https://img.shields.io/badge/TypeScript-5.x-142e53?style=flat-square&logo=typescript&logoColor=fffe42)

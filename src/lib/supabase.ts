@@ -89,12 +89,17 @@ CREATE TABLE IF NOT EXISTS public.checkins (
   hora_entrada TIME NOT NULL DEFAULT CURRENT_TIME,
   hora_saida TIME,
   observacao_dia TEXT,
+  foto_base64 TEXT,
   created_at TIMESTAMPTZ DEFAULT NOW()
 );
+
+-- Caso a tabela checkins já exista, garante a coluna foto_base64
+ALTER TABLE public.checkins ADD COLUMN IF NOT EXISTS foto_base64 TEXT;
 
 -- 3. Índices de performance
 CREATE INDEX IF NOT EXISTS idx_checkins_data ON public.checkins(data);
 CREATE INDEX IF NOT EXISTS idx_checkins_dog_id ON public.checkins(dog_id);
+CREATE INDEX IF NOT EXISTS idx_checkins_dog_data ON public.checkins(dog_id, data);
 CREATE INDEX IF NOT EXISTS idx_dogs_ativo ON public.dogs(ativo);
 CREATE INDEX IF NOT EXISTS idx_dogs_nome ON public.dogs(nome);
 

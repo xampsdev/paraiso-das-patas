@@ -32,7 +32,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               <span>Paraíso das Patas</span>
             </h1>
             <p className="text-[10px] text-slate-300 dark:text-slate-400 font-medium leading-none mt-1">
-              Controle de Presença & Check-in
+              Controle de Presença
             </p>
           </div>
         </div>

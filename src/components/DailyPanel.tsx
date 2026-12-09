@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from 'react';
+import { useSwipeable } from 'react-swipeable';
 import {
   Search,
   LogIn,
@@ -8,6 +9,9 @@ import {
   RefreshCw,
   Info,
   Download,
+  ChevronRight,
+  ChevronLeft,
+  CheckCircle2,
 } from 'lucide-react';
 import { Dog, Checkin, AttendanceStatus, FilterTab } from '../types';
 import { calculateDuration, parseAlerts, DogAlertType } from '../lib/dataService';
@@ -21,6 +25,219 @@ const ALERT_BADGE_CONFIG: Record<DogAlertType, { label: string; className: strin
     label: 'ATENÇÃO',
     className: 'bg-amber-400 text-zinc-950 font-extrabold text-[10px] px-2 py-0.5 rounded-sm uppercase',
   },
+};
+
+export function generateWhatsAppLink(dog: Dog, checkin: Checkin, duration: string): string {
+  const digits = dog.telefone.replace(/\D/g, '');
+  const phoneWithDDI = digits.startsWith('55') ? digits : `55${digits}`;
+  const finalDuration = duration || calculateDuration(checkin.hora_entrada, checkin.hora_saida);
+  const message = `Olá, ${dog.tutor_nome}! O ${dog.nome} acabou de encerrar as atividades. Brincou muito hoje e sua permanência foi de ${finalDuration}.`;
+  return `https://wa.me/${phoneWithDDI}?text=${encodeURIComponent(message)}`;
+}
+
+function getSwipeTranslateClass(offsetX: number): string {
+  if (offsetX >= 100) return 'translate-x-32';
+  if (offsetX >= 75) return 'translate-x-24';
+  if (offsetX >= 50) return 'translate-x-16';
+  if (offsetX >= 25) return 'translate-x-8';
+  if (offsetX > 6) return 'translate-x-3';
+  if (offsetX <= -100) return '-translate-x-32';
+  if (offsetX <= -75) return '-translate-x-24';
+  if (offsetX <= -50) return '-translate-x-16';
+  if (offsetX <= -25) return '-translate-x-8';
+  if (offsetX < -6) return '-translate-x-3';
+  return 'translate-x-0';
+}
+
+interface SwipeableDogCardProps {
+  dog: Dog;
+  checkin?: Checkin;
+  status: AttendanceStatus;
+  duration?: string;
+  alerts: DogAlertType[];
+  isCheckingIn: boolean;
+  onSwipeCheckin: (dogId: string) => Promise<void>;
+  onSwipeCheckout: (dog: Dog, checkin: Checkin) => void;
+}
+
+const SwipeableDogCard: React.FC<SwipeableDogCardProps> = ({
+  dog,
+  checkin,
+  status,
+  duration,
+  alerts,
+  isCheckingIn,
+  onSwipeCheckin,
+  onSwipeCheckout,
+}) => {
+  const [offsetX, setOffsetX] = useState(0);
+  const [isSwiping, setIsSwiping] = useState(false);
+
+  const isInside = status === 'no_espaco';
+  const isFinished = status === 'concluido';
+  const isAbsent = status === 'ausente';
+
+  const swipeHandlers = useSwipeable({
+    delta: 50,
+    preventScrollOnSwipe: true,
+    trackMouse: true,
+    onSwiping: ({ deltaX }) => {
+      // Restringe direção visual conforme estado operacional do cão
+      if (deltaX > 0 && isAbsent && !isCheckingIn) {
+        setIsSwiping(true);
+        setOffsetX(Math.min(deltaX, 130));
+      } else if (deltaX < 0 && isInside && checkin) {
+        setIsSwiping(true);
+        setOffsetX(Math.max(deltaX, -130));
+      } else {
+        setOffsetX(0);
+      }
+    },
+    onSwipedRight: () => {
+      setIsSwiping(false);
+      setOffsetX(0);
+      if (isAbsent && !isCheckingIn) {
+        void onSwipeCheckin(dog.id);
+      }
+    },
+    onSwipedLeft: () => {
+      setIsSwiping(false);
+      setOffsetX(0);
+      if (status === 'no_espaco' && checkin) {
+        onSwipeCheckout(dog, checkin);
+      }
+    },
+    onTouchEndOrOnMouseUp: () => {
+      setIsSwiping(false);
+      setOffsetX(0);
+    },
+  });
+
+  const isSwipingRight = offsetX > 6;
+  const isSwipingLeft = offsetX < -6;
+  const translateClass = getSwipeTranslateClass(offsetX);
+
+  return (
+    <div className="relative overflow-hidden rounded-3xl select-none touch-pan-y">
+      {/* Camada de Underlay revelada durante o gesto de deslizar */}
+      <div
+        aria-hidden="true"
+        className={`absolute inset-0 flex items-center justify-between px-6 rounded-3xl transition-colors ${
+          isSwipingRight
+            ? 'bg-emerald-500 text-[#07101d]'
+            : isSwipingLeft
+            ? 'bg-red-600 text-white'
+            : 'bg-[#07101d] text-transparent'
+        }`}
+      >
+        <div
+          className={`flex items-center gap-2 font-black text-sm uppercase tracking-wider transition-opacity ${
+            isSwipingRight ? 'opacity-100' : 'opacity-0'
+          }`}
+        >
+          <LogIn className="w-5 h-5 stroke-[3]" />
+          <span>{isCheckingIn ? 'Registrando...' : 'Check-in'}</span>
+        </div>
+
+        <div
+          className={`flex items-center gap-2 font-black text-sm uppercase tracking-wider transition-opacity ${
+            isSwipingLeft ? 'opacity-100' : 'opacity-0'
+          }`}
+        >
+          <span>Check-out</span>
+          <LogOut className="w-5 h-5 stroke-[3]" />
+        </div>
+      </div>
+
+      {/* Camada Principal do Card */}
+      <article
+        {...swipeHandlers}
+        className={`relative z-10 p-4 rounded-3xl bg-white dark:bg-[#0d1c31] border-2 cursor-grab active:cursor-grabbing ${translateClass} ${
+          isSwiping ? 'transition-transform duration-75 ease-out' : 'transition-transform duration-200 ease-out'
+        } ${
+          isInside
+            ? 'border-emerald-500'
+            : isFinished
+            ? 'border-slate-300 dark:border-[#2a4a78]'
+            : 'border-slate-300 dark:border-[#1e3a63]'
+        }`}
+      >
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h4 className="text-xl font-black tracking-tight text-[#142e53] dark:text-white truncate">
+              {dog.nome}
+            </h4>
+
+            {alerts.length > 0 && (
+              <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                {alerts.map((alertType) => (
+                  <span key={alertType} className={ALERT_BADGE_CONFIG[alertType].className}>
+                    {ALERT_BADGE_CONFIG[alertType].label}
+                  </span>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs sm:text-sm font-black flex-shrink-0 ${
+              isInside
+                ? 'bg-emerald-500 text-[#07101d]'
+                : isFinished
+                ? 'bg-slate-200 dark:bg-[#142e53] text-slate-900 dark:text-white'
+                : 'bg-slate-100 dark:bg-[#07101d] text-slate-700 dark:text-white border border-slate-300 dark:border-[#1e3a63]'
+            }`}
+          >
+            <Clock className="w-4 h-4 stroke-[2.5]" />
+            <span>{duration || 'Aguardando'}</span>
+          </div>
+        </div>
+
+        {/* Indicador gestual discreto substituindo os botões estáticos */}
+        <div className="mt-3 pt-2.5 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between text-[11px] font-extrabold uppercase tracking-wider">
+          {isAbsent && (
+            <span className="flex items-center gap-1 text-emerald-600 dark:text-emerald-400">
+              <span>{isCheckingIn ? 'Registrando entrada...' : 'Deslize para direita: Entrada'}</span>
+              <ChevronRight className="w-4 h-4 stroke-[3]" />
+            </span>
+          )}
+
+          {isInside && (
+            <span className="flex items-center gap-1 text-red-600 dark:text-red-400 ml-auto">
+              <ChevronLeft className="w-4 h-4 stroke-[3]" />
+              <span>Deslize para esquerda: Saída</span>
+            </span>
+          )}
+
+          {isFinished && checkin && (
+            <div className="w-full">
+              <span className="flex items-center gap-1.5 text-slate-600 dark:text-slate-300">
+                <CheckCircle2 className="w-4 h-4 text-emerald-500" />
+                <span>Saída concluída</span>
+              </span>
+              <a
+                href={generateWhatsAppLink(dog, checkin, duration || '')}
+                target="_blank"
+                rel="noopener noreferrer"
+                onMouseDown={(e) => e.stopPropagation()}
+                onTouchStart={(e) => e.stopPropagation()}
+                className="bg-[#25D366] text-white font-bold text-xs py-2 px-4 rounded-xl flex items-center gap-2 active:scale-95 transition-transform w-full justify-center mt-2"
+              >
+                <svg
+                  viewBox="0 0 24 24"
+                  aria-hidden="true"
+                  className="w-4 h-4 fill-current flex-shrink-0"
+                >
+                  <path d="M20.52 3.48A11.86 11.86 0 0 0 12.06 0C5.46 0 .09 5.37.09 11.97c0 2.11.55 4.17 1.6 5.99L0 24l6.21-1.63a11.94 11.94 0 0 0 5.85 1.49h.01c6.6 0 11.97-5.37 11.97-11.97 0-3.2-1.25-6.2-3.52-8.41ZM12.07 21.84h-.01a9.9 9.9 0 0 1-5.05-1.38l-.36-.22-3.68.97.98-3.59-.24-.37a9.89 9.89 0 0 1-1.52-5.28c0-5.47 4.45-9.92 9.93-9.92 2.65 0 5.14 1.03 7.01 2.91a9.86 9.86 0 0 1 2.9 7.02c0 5.47-4.46 9.92-9.96 9.92Zm5.44-7.43c-.3-.15-1.76-.87-2.04-.97-.27-.1-.47-.15-.67.15-.2.3-.77.97-.94 1.17-.17.2-.35.22-.65.07-.3-.15-1.26-.46-2.4-1.48-.89-.79-1.49-1.77-1.66-2.07-.17-.3-.02-.46.13-.61.13-.13.3-.35.45-.52.15-.17.2-.3.3-.5.1-.2.05-.37-.02-.52-.08-.15-.67-1.62-.92-2.22-.24-.58-.49-.5-.67-.51h-.57c-.2 0-.52.07-.8.37-.27.3-1.04 1.02-1.04 2.48 0 1.46 1.07 2.88 1.22 3.08.15.2 2.1 3.21 5.09 4.5.71.31 1.27.49 1.7.63.71.23 1.36.2 1.87.12.57-.09 1.76-.72 2.01-1.41.25-.7.25-1.29.17-1.41-.07-.13-.27-.2-.57-.35Z" />
+                </svg>
+                <span>Avisar Tutor</span>
+              </a>
+            </div>
+          )}
+        </div>
+      </article>
+    </div>
+  );
 };
 
 interface DailyPanelProps {
@@ -297,7 +514,7 @@ export const DailyPanel: React.FC<DailyPanelProps> = ({
         </div>
       )}
 
-      {/* Operational Dogs List (Estritamente: Nome do cão, Tempo de Permanência e Botão de Ação) */}
+      {/* Operational Dogs List com Gestos Swipe-to-Action */}
       {isLoading ? (
         <div className="py-12 flex flex-col items-center justify-center text-slate-600 dark:text-white">
           <RefreshCw className="w-8 h-8 animate-spin text-[#142e53] dark:text-[#fffe42] mb-2" />
@@ -332,88 +549,19 @@ export const DailyPanel: React.FC<DailyPanelProps> = ({
         </div>
       ) : (
         <div className="space-y-3">
-          {filteredItems.map(({ dog, checkin, status, duration, alerts }) => {
-            const isInside = status === 'no_espaco';
-            const isFinished = status === 'concluido';
-            const isAbsent = status === 'ausente';
-
-            return (
-              <article
-                key={dog.id}
-                className={`p-4 rounded-3xl bg-white dark:bg-[#0d1c31] border-2 transition-colors ${
-                  isInside
-                    ? 'border-emerald-500'
-                    : isFinished
-                    ? 'border-slate-300 dark:border-[#2a4a78]'
-                    : 'border-slate-300 dark:border-[#1e3a63]'
-                }`}
-              >
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <h4 className="text-xl font-black tracking-tight text-[#142e53] dark:text-white truncate">
-                      {dog.nome}
-                    </h4>
-
-                    {alerts.length > 0 && (
-                      <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                        {alerts.map((alertType) => (
-                          <span key={alertType} className={ALERT_BADGE_CONFIG[alertType].className}>
-                            {ALERT_BADGE_CONFIG[alertType].label}
-                          </span>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-
-                  <div
-                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs sm:text-sm font-black flex-shrink-0 ${
-                      isInside
-                        ? 'bg-emerald-500 text-[#07101d]'
-                        : isFinished
-                        ? 'bg-slate-200 dark:bg-[#142e53] text-slate-900 dark:text-white'
-                        : 'bg-slate-100 dark:bg-[#07101d] text-slate-700 dark:text-white border border-slate-300 dark:border-[#1e3a63]'
-                    }`}
-                  >
-                    <Clock className="w-4 h-4 stroke-[2.5]" />
-                    <span>{duration || 'Aguardando'}</span>
-                  </div>
-                </div>
-
-                <div className="mt-4">
-                  {isAbsent && (
-                    <button
-                      onClick={() => handleFastCheckin(dog.id)}
-                      disabled={checkingInId === dog.id}
-                      className="w-full py-3.5 px-4 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-[#07101d] font-black text-base flex items-center justify-center gap-2 transition transform active:scale-95 disabled:opacity-50"
-                    >
-                      <LogIn className="w-5 h-5 stroke-[3]" />
-                      <span>{checkingInId === dog.id ? 'Registrando...' : 'Entrada (Check-in)'}</span>
-                    </button>
-                  )}
-
-                  {isInside && checkin && (
-                    <button
-                      onClick={() => onCheckoutClick(dog, checkin)}
-                      className="w-full py-3.5 px-4 rounded-2xl bg-red-500 hover:bg-red-400 text-white font-black text-base flex items-center justify-center gap-2 transition transform active:scale-95"
-                    >
-                      <LogOut className="w-5 h-5 stroke-[3]" />
-                      <span>Saída (Check-out)</span>
-                    </button>
-                  )}
-
-                  {isFinished && checkin && (
-                    <button
-                      onClick={() => onCheckoutClick(dog, checkin)}
-                      className="w-full py-3 px-4 rounded-2xl bg-[#142e53] dark:bg-[#fffe42] text-[#fffe42] dark:text-[#07101d] font-black text-sm flex items-center justify-center gap-2 transition transform active:scale-95"
-                    >
-                      <Clock className="w-4 h-4 stroke-[2.5]" />
-                      <span>Ajustar Saída</span>
-                    </button>
-                  )}
-                </div>
-              </article>
-            );
-          })}
+          {filteredItems.map(({ dog, checkin, status, duration, alerts }) => (
+            <SwipeableDogCard
+              key={dog.id}
+              dog={dog}
+              checkin={checkin}
+              status={status}
+              duration={duration}
+              alerts={alerts}
+              isCheckingIn={checkingInId === dog.id}
+              onSwipeCheckin={handleFastCheckin}
+              onSwipeCheckout={onCheckoutClick}
+            />
+          ))}
         </div>
       )}
     </div>

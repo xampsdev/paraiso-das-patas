@@ -105,76 +105,106 @@ export function parseAlerts(observacoes: string | null): Array<'MEDICACAO' | 'AT
   return alerts;
 }
 
-// Initial realistic demo data for local mode
+// Seed inicial com os dados reais da creche
 function getInitialDogs(): Dog[] {
   return [
-    {
-      id: 'd1-thor-golden',
-      nome: 'Thor',
-      tutor_nome: 'Carlos Silva',
-      telefone: '(11) 98765-4321',
-      observacoes: 'Alérgico a frango. Adora brincar com água e piscina.',
-      ativo: true,
-      created_at: new Date(Date.now() - 30 * 86400000).toISOString(),
-    },
-    {
-      id: 'd2-mel-spitz',
-      nome: 'Mel',
-      tutor_nome: 'Fernanda Lima',
-      telefone: '(11) 99123-4567',
-      observacoes: 'Toma medicamento protetor gástrico às 14h. Muito sociável.',
-      ativo: true,
-      created_at: new Date(Date.now() - 25 * 86400000).toISOString(),
-    },
-    {
-      id: 'd3-pipoca-beagle',
-      nome: 'Pipoca',
-      tutor_nome: 'Roberto Rocha',
-      telefone: '(11) 97788-9900',
-      observacoes: 'Cheio de energia! Cuidado ao abrir o portão externo.',
-      ativo: true,
-      created_at: new Date(Date.now() - 20 * 86400000).toISOString(),
-    },
-    {
-      id: 'd4-bob-frenchie',
-      nome: 'Bob',
-      tutor_nome: 'Amanda Souza',
-      telefone: '(11) 96543-2109',
-      observacoes: 'Sensível a calor excessivo. Manter na sala climatizada.',
-      ativo: true,
-      created_at: new Date(Date.now() - 15 * 86400000).toISOString(),
-    },
-    {
-      id: 'd5-luna-border',
-      nome: 'Luna',
-      tutor_nome: 'Marcelo Dias',
-      telefone: '(11) 98111-2233',
-      observacoes: 'Extremamente inteligente, fã de bolinhas de tênis.',
-      ativo: true,
-      created_at: new Date(Date.now() - 10 * 86400000).toISOString(),
-    },
-    {
-      id: 'd6-amora-shihtzu',
-      nome: 'Amora',
-      tutor_nome: 'Patrícia Alves',
-      telefone: '(11) 99444-5566',
-      observacoes: 'Tímida nos primeiros minutos. Gosta de carinho na orelha.',
-      ativo: true,
-      created_at: new Date(Date.now() - 5 * 86400000).toISOString(),
-    },
+    { id: 'd1', nome: 'Zac', tutor_nome: 'Família de Zac e April', telefone: '(00) 00000-0000', observacoes: '', ativo: true },
+    { id: 'd2', nome: 'April', tutor_nome: 'Família de Zac e April', telefone: '(00) 00000-0000', observacoes: '', ativo: true },
+    { id: 'd3', nome: 'Zelda', tutor_nome: 'Família de Zelda e Kaisa', telefone: '(00) 00000-0000', observacoes: '', ativo: true },
+    { id: 'd4', nome: 'Kaisa', tutor_nome: 'Família de Zelda e Kaisa', telefone: '(00) 00000-0000', observacoes: '', ativo: true },
+    { id: 'd5', nome: 'Prince', tutor_nome: 'Família de Prince e Nenem', telefone: '(00) 00000-0000', observacoes: '', ativo: true },
+    { id: 'd6', nome: 'Nenem', tutor_nome: 'Família de Prince e Nenem', telefone: '(00) 00000-0000', observacoes: '', ativo: true },
+    { id: 'd7', nome: 'Nina', tutor_nome: 'Família de Nina e Zeus', telefone: '(00) 00000-0000', observacoes: '', ativo: true },
+    { id: 'd8', nome: 'Zeus', tutor_nome: 'Família de Nina e Zeus', telefone: '(00) 00000-0000', observacoes: '', ativo: true },
+    { id: 'd9', nome: 'Bento', tutor_nome: 'Família de Bento e Romeu', telefone: '(00) 00000-0000', observacoes: '', ativo: true },
+    { id: 'd10', nome: 'Romeu', tutor_nome: 'Família de Bento e Romeu', telefone: '(00) 00000-0000', observacoes: '', ativo: true },
+    { id: 'd11', nome: 'Bento', tutor_nome: 'Família de Bento e Benjamim', telefone: '(00) 00000-0000', observacoes: '', ativo: true },
+    { id: 'd12', nome: 'Benjamim', tutor_nome: 'Família de Bento e Benjamim', telefone: '(00) 00000-0000', observacoes: '', ativo: true },
+    { id: 'd13', nome: 'Cora', tutor_nome: 'Família de Cora e Ducke', telefone: '(00) 00000-0000', observacoes: '', ativo: true },
+    { id: 'd14', nome: 'Ducke', tutor_nome: 'Família de Cora e Ducke', telefone: '(00) 00000-0000', observacoes: '', ativo: true },
+    { id: 'd15', nome: 'Zoe', tutor_nome: 'Família de Zoe e Pandora', telefone: '(00) 00000-0000', observacoes: '', ativo: true },
+    { id: 'd16', nome: 'Pandora', tutor_nome: 'Família de Zoe e Pandora', telefone: '(00) 00000-0000', observacoes: '', ativo: true },
+    { id: 'd17', nome: 'Chanel', tutor_nome: 'Família de Chanel e Pandora', telefone: '(00) 00000-0000', observacoes: '', ativo: true },
+    { id: 'd18', nome: 'Pandora', tutor_nome: 'Família de Chanel e Pandora', telefone: '(00) 00000-0000', observacoes: '', ativo: true },
+    { id: 'd19', nome: 'Betina', tutor_nome: 'Família de Betina e Mavi', telefone: '(00) 00000-0000', observacoes: '', ativo: true },
+    { id: 'd20', nome: 'Mavi', tutor_nome: 'Família de Betina e Mavi', telefone: '(00) 00000-0000', observacoes: '', ativo: true },
+    { id: 'd21', nome: 'Ana', tutor_nome: 'Família de Ana, Bibi e Dora', telefone: '(00) 00000-0000', observacoes: '', ativo: true },
+    { id: 'd22', nome: 'Bibi', tutor_nome: 'Família de Ana, Bibi e Dora', telefone: '(00) 00000-0000', observacoes: '', ativo: true },
+    { id: 'd23', nome: 'Dora', tutor_nome: 'Família de Ana, Bibi e Dora', telefone: '(00) 00000-0000', observacoes: '', ativo: true },
+    { id: 'd24', nome: 'Kyara', tutor_nome: 'Família de Kyara e Amora', telefone: '(00) 00000-0000', observacoes: '', ativo: true },
+    { id: 'd25', nome: 'Amora', tutor_nome: 'Família de Kyara e Amora', telefone: '(00) 00000-0000', observacoes: '', ativo: true },
+    { id: 'd26', nome: 'Ravi', tutor_nome: 'Família de Ravi e Olavo', telefone: '(00) 00000-0000', observacoes: '', ativo: true },
+    { id: 'd27', nome: 'Olavo', tutor_nome: 'Família de Ravi e Olavo', telefone: '(00) 00000-0000', observacoes: '', ativo: true },
+    { id: 'd28', nome: 'Lítio', tutor_nome: 'Família de Lítio e Luigi', telefone: '(00) 00000-0000', observacoes: '', ativo: true },
+    { id: 'd29', nome: 'Luigi', tutor_nome: 'Família de Lítio e Luigi', telefone: '(00) 00000-0000', observacoes: '', ativo: true },
+    { id: 'd30', nome: 'Café', tutor_nome: 'Família de Café e Nescau', telefone: '(00) 00000-0000', observacoes: '', ativo: true },
+    { id: 'd31', nome: 'Nescau', tutor_nome: 'Família de Café e Nescau', telefone: '(00) 00000-0000', observacoes: '', ativo: true },
+    { id: 'd32', nome: 'Thor (1)', tutor_nome: 'Família Trio Thor', telefone: '(00) 00000-0000', observacoes: '', ativo: true },
+    { id: 'd33', nome: 'Thor (2)', tutor_nome: 'Família Trio Thor', telefone: '(00) 00000-0000', observacoes: '', ativo: true },
+    { id: 'd34', nome: 'Thor (3)', tutor_nome: 'Família Trio Thor', telefone: '(00) 00000-0000', observacoes: '', ativo: true },
+    { id: 'd35', nome: 'Ghost', tutor_nome: 'Tutor Padrão', telefone: '(00) 00000-0000', observacoes: '', ativo: true },
+    { id: 'd36', nome: 'Zion', tutor_nome: 'Tutor Padrão', telefone: '(00) 00000-0000', observacoes: '', ativo: true },
+    { id: 'd37', nome: 'Sancho', tutor_nome: 'Tutor Padrão', telefone: '(00) 00000-0000', observacoes: '', ativo: true },
+    { id: 'd38', nome: 'Nina Fox', tutor_nome: 'Tutor Padrão', telefone: '(00) 00000-0000', observacoes: '', ativo: true },
+    { id: 'd39', nome: 'Harry Raposo', tutor_nome: 'Tutor Padrão', telefone: '(00) 00000-0000', observacoes: '', ativo: true },
+    { id: 'd40', nome: 'Harry Chow', tutor_nome: 'Tutor Padrão', telefone: '(00) 00000-0000', observacoes: '', ativo: true },
+    { id: 'd41', nome: 'Ducke Golden', tutor_nome: 'Tutor Padrão', telefone: '(00) 00000-0000', observacoes: '', ativo: true },
+    { id: 'd42', nome: 'Pluto', tutor_nome: 'Tutor Padrão', telefone: '(00) 00000-0000', observacoes: '', ativo: true },
+    { id: 'd43', nome: 'Luck Cabelo', tutor_nome: 'Tutor Padrão', telefone: '(00) 00000-0000', observacoes: '', ativo: true },
+    { id: 'd44', nome: 'Graxinha', tutor_nome: 'Tutor Padrão', telefone: '(00) 00000-0000', observacoes: '', ativo: true },
+    { id: 'd45', nome: 'Niko Shitzu', tutor_nome: 'Tutor Padrão', telefone: '(00) 00000-0000', observacoes: '', ativo: true },
+    { id: 'd46', nome: 'Nico Bull', tutor_nome: 'Tutor Padrão', telefone: '(00) 00000-0000', observacoes: '', ativo: true },
+    { id: 'd47', nome: 'Fred Bull', tutor_nome: 'Tutor Padrão', telefone: '(00) 00000-0000', observacoes: '', ativo: true },
+    { id: 'd48', nome: 'Jake Golden', tutor_nome: 'Tutor Padrão', telefone: '(00) 00000-0000', observacoes: '', ativo: true },
+    { id: 'd49', nome: 'Cora Golden', tutor_nome: 'Tutor Padrão', telefone: '(00) 00000-0000', observacoes: '', ativo: true },
+    { id: 'd50', nome: 'Luck Pitbull', tutor_nome: 'Tutor Padrão', telefone: '(00) 00000-0000', observacoes: '', ativo: true },
+    { id: 'd51', nome: 'Paçoca', tutor_nome: 'Tutor Padrão', telefone: '(00) 00000-0000', observacoes: '', ativo: true },
+    { id: 'd52', nome: 'Apollo Preto', tutor_nome: 'Tutor Padrão', telefone: '(00) 00000-0000', observacoes: '', ativo: true },
+    { id: 'd53', nome: 'Apollo Branco', tutor_nome: 'Tutor Padrão', telefone: '(00) 00000-0000', observacoes: '', ativo: true },
+    { id: 'd54', nome: 'Cathioro', tutor_nome: 'Tutor Padrão', telefone: '(00) 00000-0000', observacoes: '', ativo: true },
+    { id: 'd55', nome: 'Charlie Bull', tutor_nome: 'Tutor Padrão', telefone: '(00) 00000-0000', observacoes: '', ativo: true },
+    { id: 'd56', nome: 'Charlote Staff', tutor_nome: 'Tutor Padrão', telefone: '(00) 00000-0000', observacoes: '', ativo: true },
+    { id: 'd57', nome: 'Luna Border', tutor_nome: 'Tutor Padrão', telefone: '(00) 00000-0000', observacoes: '', ativo: true },
+    { id: 'd58', nome: 'Chica Bull', tutor_nome: 'Tutor Padrão', telefone: '(00) 00000-0000', observacoes: '', ativo: true },
+    { id: 'd59', nome: 'Bartho Border', tutor_nome: 'Tutor Padrão', telefone: '(00) 00000-0000', observacoes: '', ativo: true },
+    { id: 'd60', nome: 'Bartho Golden', tutor_nome: 'Tutor Padrão', telefone: '(00) 00000-0000', observacoes: '', ativo: true },
+    { id: 'd61', nome: 'Bartho de Rodas', tutor_nome: 'Tutor Padrão', telefone: '(00) 00000-0000', observacoes: '', ativo: true },
+    { id: 'd62', nome: 'Pipe', tutor_nome: 'Tutor Padrão', telefone: '(00) 00000-0000', observacoes: '', ativo: true },
+    { id: 'd63', nome: 'Xuxa', tutor_nome: 'Tutor Padrão', telefone: '(00) 00000-0000', observacoes: '', ativo: true },
+    { id: 'd64', nome: 'Anúbis', tutor_nome: 'Tutor Padrão', telefone: '(00) 00000-0000', observacoes: '', ativo: true },
+    { id: 'd65', nome: 'Bolt Salsicha', tutor_nome: 'Tutor Padrão', telefone: '(00) 00000-0000', observacoes: '', ativo: true },
+    { id: 'd66', nome: 'Lola Leão', tutor_nome: 'Tutor Padrão', telefone: '(00) 00000-0000', observacoes: '', ativo: true },
+    { id: 'd67', nome: 'Lola Caramelo', tutor_nome: 'Tutor Padrão', telefone: '(00) 00000-0000', observacoes: '', ativo: true },
+    { id: 'd68', nome: 'Lebron', tutor_nome: 'Tutor Padrão', telefone: '(00) 00000-0000', observacoes: '', ativo: true },
+    { id: 'd69', nome: 'Zeus America Bully', tutor_nome: 'Tutor Padrão', telefone: '(00) 00000-0000', observacoes: '', ativo: true },
+    { id: 'd70', nome: 'Cássio', tutor_nome: 'Tutor Padrão', telefone: '(00) 00000-0000', observacoes: '', ativo: true },
+    { id: 'd71', nome: 'Chico Monster', tutor_nome: 'Tutor Padrão', telefone: '(00) 00000-0000', observacoes: '', ativo: true },
+    { id: 'd72', nome: 'Chico Golden', tutor_nome: 'Tutor Padrão', telefone: '(00) 00000-0000', observacoes: '', ativo: true },
+    { id: 'd73', nome: 'Miúxa', tutor_nome: 'Tutor Padrão', telefone: '(00) 00000-0000', observacoes: '', ativo: true },
+    { id: 'd74', nome: 'Sukita', tutor_nome: 'Tutor Padrão', telefone: '(00) 00000-0000', observacoes: '', ativo: true },
+    { id: 'd75', nome: 'Paulinho', tutor_nome: 'Tutor Padrão', telefone: '(00) 00000-0000', observacoes: '', ativo: true },
+    { id: 'd76', nome: 'Cindy', tutor_nome: 'Tutor Padrão', telefone: '(00) 00000-0000', observacoes: '', ativo: true },
+    { id: 'd77', nome: 'Rufus', tutor_nome: 'Tutor Padrão', telefone: '(00) 00000-0000', observacoes: '', ativo: true },
+    { id: 'd78', nome: 'Timão', tutor_nome: 'Tutor Padrão', telefone: '(00) 00000-0000', observacoes: '', ativo: true },
+    { id: 'd79', nome: 'Leka', tutor_nome: 'Tutor Padrão', telefone: '(00) 00000-0000', observacoes: '', ativo: true },
+    { id: 'd80', nome: 'Nutella Macho', tutor_nome: 'Tutor Padrão', telefone: '(00) 00000-0000', observacoes: '', ativo: true },
+    { id: 'd81', nome: 'Maju', tutor_nome: 'Tutor Padrão', telefone: '(00) 00000-0000', observacoes: '', ativo: true },
+    { id: 'd82', nome: 'Flor', tutor_nome: 'Tutor Padrão', telefone: '(00) 00000-0000', observacoes: '', ativo: true },
+    { id: 'd83', nome: 'Noah', tutor_nome: 'Tutor Padrão', telefone: '(00) 00000-0000', observacoes: '', ativo: true },
+    { id: 'd84', nome: 'Bruce', tutor_nome: 'Tutor Padrão', telefone: '(00) 00000-0000', observacoes: '', ativo: true },
+    { id: 'd85', nome: 'Maya Border', tutor_nome: 'Tutor Padrão', telefone: '(00) 00000-0000', observacoes: '', ativo: true },
+    { id: 'd86', nome: 'Bud', tutor_nome: 'Tutor Padrão', telefone: '(00) 00000-0000', observacoes: '', ativo: true },
+    { id: 'd87', nome: 'Pipoca', tutor_nome: 'Tutor Padrão', telefone: '(00) 00000-0000', observacoes: '', ativo: true },
+    { id: 'd88', nome: 'Lua', tutor_nome: 'Tutor Padrão', telefone: '(00) 00000-0000', observacoes: '', ativo: true },
+    { id: 'd89', nome: 'Chiara Beagle', tutor_nome: 'Tutor Padrão', telefone: '(00) 00000-0000', observacoes: '', ativo: true },
+    { id: 'd90', nome: 'Julinho', tutor_nome: 'Tutor Padrão', telefone: '(00) 00000-0000', observacoes: '', ativo: true },
+    { id: 'd91', nome: 'Turquesa', tutor_nome: 'Tutor Padrão', telefone: '(00) 00000-0000', observacoes: '', ativo: true },
   ];
 }
 
 function getInitialCheckins(): Checkin[] {
   const checkins: Checkin[] = [];
-  const dogIds = [
-    'd1-thor-golden',
-    'd2-mel-spitz',
-    'd3-pipoca-beagle',
-    'd4-bob-frenchie',
-    'd5-luna-border',
-    'd6-amora-shihtzu',
-  ];
+  const dogIds = ['d1', 'd2', 'd3', 'd4', 'd5', 'd6'];
 
   // Distribuir presenças dinâmicas nos últimos 7 dias (garante dados ricos em qualquer data)
   const pattern = [
@@ -227,9 +257,18 @@ function getLocalDogs(): Dog[] {
     return initial;
   }
   try {
-    return JSON.parse(raw);
+    const parsed = JSON.parse(raw);
+    // Refaz seed caso o array salvo no localStorage esteja vazio ou inválido
+    if (!Array.isArray(parsed) || parsed.length === 0) {
+      const initial = getInitialDogs();
+      localStorage.setItem(LOCAL_STORAGE_DOGS, JSON.stringify(initial));
+      return initial;
+    }
+    return parsed as Dog[];
   } catch {
-    return getInitialDogs();
+    const initial = getInitialDogs();
+    localStorage.setItem(LOCAL_STORAGE_DOGS, JSON.stringify(initial));
+    return initial;
   }
 }
 
@@ -469,7 +508,8 @@ export async function createCheckin(
 export async function performCheckout(
   checkinId: string,
   horaSaida?: string,
-  observacaoDia?: string
+  observacaoDia?: string,
+  fotoBase64?: string
 ): Promise<Checkin> {
   const time = horaSaida || getCurrentTimeString();
   const exitMinutes = parseTimeToMinutes(time);
@@ -488,11 +528,14 @@ export async function performCheckout(
         throw new ValidationError('A hora de saída não pode ser anterior à hora de entrada.');
       }
 
-      const updateData: { hora_saida: string; observacao_dia?: string } = {
+      const updateData: { hora_saida: string; observacao_dia?: string; foto_base64?: string } = {
         hora_saida: time,
       };
       if (observacaoDia !== undefined) {
         updateData.observacao_dia = observacaoDia;
+      }
+      if (fotoBase64 !== undefined) {
+        updateData.foto_base64 = fotoBase64;
       }
 
       const { data, error } = await supabase
@@ -522,6 +565,7 @@ export async function performCheckout(
       ...current[index],
       hora_saida: time,
       observacao_dia: observacaoDia !== undefined ? observacaoDia : current[index].observacao_dia,
+      ...(fotoBase64 !== undefined ? { foto_base64: fotoBase64 } : {}),
     };
     saveLocalCheckins(current);
     const dogs = getLocalDogs();
@@ -717,3 +761,162 @@ export async function fetchLast7DaysAttendance(
     };
   });
 }
+
+export interface HeatmapDayColumn {
+  date: string;
+  dayLabel: string;
+  weekday: string;
+  isToday: boolean;
+}
+
+export interface HeatmapCell {
+  date: string;
+  hour: number;
+  count: number;
+}
+
+export interface HeatmapPeakSlot {
+  date: string;
+  dayLabel: string;
+  weekday: string;
+  hour: number;
+  count: number;
+}
+
+export interface HeatmapData {
+  days: HeatmapDayColumn[];
+  hours: number[];
+  matrix: Record<string, Record<number, number>>;
+  cells: HeatmapCell[];
+  maxCount: number;
+  peakSlot: HeatmapPeakSlot | null;
+}
+
+const HEATMAP_START_HOUR = 7;
+const HEATMAP_END_HOUR = 18;
+
+export async function fetchRecentCheckins(
+  days: number = 7,
+  referenceDateStr?: string
+): Promise<Checkin[]> {
+  const safeDays = Math.max(1, Math.floor(days));
+  const todayStr = getTodayDateString();
+  const refDate = parseLocalDateString(referenceDateStr || todayStr);
+  const startDate = new Date(
+    refDate.getFullYear(),
+    refDate.getMonth(),
+    refDate.getDate() - (safeDays - 1)
+  );
+  const startDateStr = formatLocalDateString(startDate);
+  const endDateStr = formatLocalDateString(refDate);
+
+  const supabase = getSupabase();
+  if (supabase) {
+    try {
+      const { data, error } = await supabase
+        .from('checkins')
+        .select('id, dog_id, data, hora_entrada, hora_saida, observacao_dia')
+        .gte('data', startDateStr)
+        .lte('data', endDateStr);
+
+      if (!error && data) {
+        return data as Checkin[];
+      }
+    } catch (err) {
+      console.warn('Erro ao buscar check-ins recentes no Supabase, usando local:', err);
+    }
+  }
+
+  const local = getLocalCheckins();
+  return local.filter((chk) => chk.data >= startDateStr && chk.data <= endDateStr);
+}
+
+export function generateHeatmapData(checkins: Checkin[], days: number = 7): HeatmapData {
+  const safeDays = Math.max(1, Math.floor(days));
+  const todayStr = getTodayDateString();
+  const todayDate = parseLocalDateString(todayStr);
+  const nowMinutes = parseTimeToMinutes(getCurrentTimeString());
+
+  const hours: number[] = [];
+  for (let h = HEATMAP_START_HOUR; h <= HEATMAP_END_HOUR; h++) {
+    hours.push(h);
+  }
+
+  const dayColumns: HeatmapDayColumn[] = [];
+  const matrix: Record<string, Record<number, number>> = {};
+
+  for (let i = safeDays - 1; i >= 0; i--) {
+    const dateObj = new Date(
+      todayDate.getFullYear(),
+      todayDate.getMonth(),
+      todayDate.getDate() - i
+    );
+    const dateStr = formatLocalDateString(dateObj);
+    const dd = String(dateObj.getDate()).padStart(2, '0');
+    const mm = String(dateObj.getMonth() + 1).padStart(2, '0');
+
+    dayColumns.push({
+      date: dateStr,
+      dayLabel: `${dd}/${mm}`,
+      weekday: WEEKDAY_SHORT[dateObj.getDay()],
+      isToday: dateStr === todayStr,
+    });
+
+    const hourRow: Record<number, number> = {};
+    hours.forEach((h) => {
+      hourRow[h] = 0;
+    });
+    matrix[dateStr] = hourRow;
+  }
+
+  checkins.forEach((chk) => {
+    const dayBucket = matrix[chk.data];
+    if (!dayBucket || !chk.hora_entrada) return;
+
+    const entryMinutes = parseTimeToMinutes(chk.hora_entrada);
+    // Se hora_saida for nula, assume presença até o momento atual (ou fim do dia se data anterior)
+    const exitMinutes = chk.hora_saida
+      ? parseTimeToMinutes(chk.hora_saida)
+      : chk.data === todayStr
+      ? nowMinutes
+      : MINUTES_PER_DAY;
+
+    hours.forEach((hour) => {
+      const slotMinutes = hour * 60;
+      if (entryMinutes <= slotMinutes && exitMinutes > slotMinutes) {
+        dayBucket[hour] += 1;
+      }
+    });
+  });
+
+  const cells: HeatmapCell[] = [];
+  let maxCount = 0;
+  let peakSlot: HeatmapPeakSlot | null = null;
+
+  dayColumns.forEach((col) => {
+    hours.forEach((hour) => {
+      const count = matrix[col.date][hour];
+      cells.push({ date: col.date, hour, count });
+      if (count > maxCount) {
+        maxCount = count;
+        peakSlot = {
+          date: col.date,
+          dayLabel: col.dayLabel,
+          weekday: col.weekday,
+          hour,
+          count,
+        };
+      }
+    });
+  });
+
+  return {
+    days: dayColumns,
+    hours,
+    matrix,
+    cells,
+    maxCount,
+    peakSlot,
+  };
+}
+

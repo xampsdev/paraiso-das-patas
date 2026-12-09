@@ -30,9 +30,22 @@ import { DogModal } from './components/DogModal';
 import { ConfigView } from './components/ConfigView';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { ReportExportModal } from './components/ReportExportModal';
+import { TutorPortalView, extractStatusDogIdFromPath } from './components/TutorPortalView';
 import { Check } from 'lucide-react';
 
 export default function App() {
+  // Interceptação de rota pública antes de inicializar qualquer estado/efeito administrativo
+  const tutorDogId =
+    typeof window !== 'undefined' ? extractStatusDogIdFromPath(window.location.pathname) : null;
+
+  if (tutorDogId) {
+    return <TutorPortalView dogId={tutorDogId} />;
+  }
+
+  return <AdminPanelApp />;
+}
+
+function AdminPanelApp() {
   const [dogs, setDogs] = useState<Dog[]>([]);
   const [todayCheckins, setTodayCheckins] = useState<Checkin[]>([]);
   const [selectedDate, setSelectedDate] = useState<string>(getTodayDateString());
@@ -149,9 +162,14 @@ export default function App() {
   };
 
   // 1-Toque: Check-out
-  const handleConfirmCheckout = async (checkinId: string, horaSaida: string, observacaoDia: string) => {
+  const handleConfirmCheckout = async (
+    checkinId: string,
+    horaSaida: string,
+    observacaoDia: string,
+    fotoBase64?: string
+  ) => {
     try {
-      const updated = await performCheckout(checkinId, horaSaida, observacaoDia);
+      const updated = await performCheckout(checkinId, horaSaida, observacaoDia, fotoBase64);
       setTodayCheckins((prev) => prev.map((c) => (c.id === checkinId ? updated : c)));
       setHistoryCheckins((prev) => prev.map((c) => (c.id === checkinId ? updated : c)));
       showToast(`🏁 Check-out registrado com sucesso!`);

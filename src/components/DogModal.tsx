@@ -126,25 +126,25 @@ export const DogModal: React.FC<DogModalProps> = ({
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-md bg-[#0d1c31] border-t border-slate-700 sm:border rounded-t-3xl sm:rounded-3xl p-5 mb-0 sm:mb-auto overflow-y-auto max-h-[90vh] shadow-2xl text-white"
+        className="w-full max-w-md bg-white dark:bg-[#0d1c31] border-t border-slate-200 dark:border-slate-700 sm:border rounded-t-3xl sm:rounded-3xl p-5 mb-0 sm:mb-auto overflow-y-auto max-h-[90vh] shadow-2xl text-slate-900 dark:text-white"
       >
         {/* Handle visual mobile-native */}
         <div
           aria-hidden="true"
-          className="w-12 h-1.5 rounded-full bg-slate-600 mx-auto mb-4"
+          className="w-12 h-1.5 rounded-full bg-slate-300 dark:bg-slate-600 mx-auto mb-4"
         />
 
         {/* Header */}
-        <div className="flex justify-between items-center pb-4 mb-4 border-b border-slate-700">
+        <div className="flex justify-between items-center pb-4 mb-4 border-b border-slate-200 dark:border-slate-700">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-2xl bg-[#fffe42] text-[#07101d] flex items-center justify-center font-black">
               <DogIcon className="w-5 h-5 stroke-[2.5]" />
             </div>
             <div>
-              <h3 id="dog-modal-title" className="text-lg font-black tracking-tight text-white">
+              <h3 id="dog-modal-title" className="text-lg font-black tracking-tight text-slate-900 dark:text-white">
                 {dogToEdit ? `Editar ${dogToEdit.nome}` : 'Cadastrar Novo Cão'}
               </h3>
-              <p className="text-xs text-slate-300">
+              <p className="text-xs text-slate-500 dark:text-slate-400">
                 {dogToEdit ? 'Atualize os dados e contatos' : 'Adicione o pet à lista da creche'}
               </p>
             </div>
@@ -153,7 +153,7 @@ export const DogModal: React.FC<DogModalProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Fechar modal"
-            className="p-2 rounded-full text-slate-300 hover:text-white bg-[#07101d] border border-slate-700 transition"
+            className="p-2 rounded-full text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white bg-slate-100 dark:bg-[#07101d] border border-slate-200 dark:border-slate-700 transition"
           >
             <X className="w-5 h-5" />
           </button>
@@ -164,7 +164,7 @@ export const DogModal: React.FC<DogModalProps> = ({
           {errorMsg && (
             <div
               role="alert"
-              className="p-3 rounded-xl bg-red-950 text-red-400 text-xs font-extrabold border border-red-500"
+              className="p-3 rounded-xl bg-red-50 dark:bg-red-950 text-red-700 dark:text-red-400 text-xs font-extrabold border border-red-300 dark:border-red-500"
             >
               {errorMsg}
             </div>
@@ -172,7 +172,7 @@ export const DogModal: React.FC<DogModalProps> = ({
 
           {/* Nome do cão */}
           <div>
-            <label className="block text-xs font-extrabold text-white mb-1 flex items-center gap-1.5">
+            <label className="block text-xs font-extrabold text-slate-900 dark:text-white mb-1 flex items-center gap-1.5">
               <span>Nome do Cão *</span>
             </label>
             <input
@@ -181,14 +181,14 @@ export const DogModal: React.FC<DogModalProps> = ({
               value={nome}
               onChange={(e) => setNome(e.target.value)}
               placeholder="Ex: Thor, Mel, Pipoca..."
-              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-700 bg-[#07101d] text-white placeholder-slate-400 text-sm font-bold focus:outline-none focus:border-[#fffe42]"
+              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-zinc-950 text-slate-900 dark:text-white placeholder-slate-400 text-sm font-bold focus:outline-none focus:border-[#142e53] dark:focus:border-[#fffe42]"
             />
           </div>
 
           {/* Nome do Tutor */}
           <div>
-            <label className="block text-xs font-extrabold text-white mb-1 flex items-center gap-1.5">
-              <User className="w-3.5 h-3.5 text-slate-300" />
+            <label className="block text-xs font-extrabold text-slate-900 dark:text-white mb-1 flex items-center gap-1.5">
+              <User className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />
               <span>Nome do Tutor(a) *</span>
             </label>
             <input
@@ -197,14 +197,14 @@ export const DogModal: React.FC<DogModalProps> = ({
               value={tutorNome}
               onChange={(e) => setTutorNome(e.target.value)}
               placeholder="Ex: Carlos Silva"
-              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-700 bg-[#07101d] text-white placeholder-slate-400 text-sm font-bold focus:outline-none focus:border-[#fffe42]"
+              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-zinc-950 text-slate-900 dark:text-white placeholder-slate-400 text-sm font-bold focus:outline-none focus:border-[#142e53] dark:focus:border-[#fffe42]"
             />
           </div>
 
           {/* Telefone / WhatsApp */}
           <div>
-            <label className="block text-xs font-extrabold text-white mb-1 flex items-center gap-1.5">
-              <Phone className="w-3.5 h-3.5 text-slate-300" />
+            <label className="block text-xs font-extrabold text-slate-900 dark:text-white mb-1 flex items-center gap-1.5">
+              <Phone className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />
               <span>Telefone / WhatsApp *</span>
             </label>
             <input
@@ -213,14 +213,14 @@ export const DogModal: React.FC<DogModalProps> = ({
               value={telefone}
               onChange={(e) => handlePhoneChange(e.target.value)}
               placeholder="(11) 98765-4321"
-              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-700 bg-[#07101d] text-white placeholder-slate-400 text-sm font-bold focus:outline-none focus:border-[#fffe42]"
+              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-zinc-950 text-slate-900 dark:text-white placeholder-slate-400 text-sm font-bold focus:outline-none focus:border-[#142e53] dark:focus:border-[#fffe42]"
             />
           </div>
 
           {/* Observações */}
           <div>
-            <label className="block text-xs font-extrabold text-white mb-1 flex items-center gap-1.5">
-              <FileText className="w-3.5 h-3.5 text-slate-300" />
+            <label className="block text-xs font-extrabold text-slate-900 dark:text-white mb-1 flex items-center gap-1.5">
+              <FileText className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />
               <span>Observações Fixas (Saúde, Alergias, Ração, Medicamentos)</span>
             </label>
             <textarea
@@ -228,15 +228,15 @@ export const DogModal: React.FC<DogModalProps> = ({
               value={observacoes}
               onChange={(e) => setObservacoes(e.target.value)}
               placeholder="Ex: Alérgico a frango, toma remédio às 14h, sociável com outros cães..."
-              className="w-full px-3 py-2 rounded-xl border border-slate-700 bg-[#07101d] text-white placeholder-slate-400 text-xs sm:text-sm font-medium focus:outline-none focus:border-[#fffe42]"
+              className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-zinc-950 text-slate-900 dark:text-white placeholder-slate-400 text-xs sm:text-sm font-medium focus:outline-none focus:border-[#142e53] dark:focus:border-[#fffe42]"
             />
           </div>
 
           {/* Status Ativo / Inativo */}
-          <div className="flex items-center justify-between p-3 rounded-xl bg-[#07101d] border border-slate-700">
+          <div className="flex items-center justify-between p-3 rounded-xl bg-slate-50 dark:bg-[#07101d] border border-slate-200 dark:border-slate-700">
             <div>
-              <span className="font-extrabold text-xs text-white">Status do Cão</span>
-              <p className="text-[11px] text-slate-300">
+              <span className="font-extrabold text-xs text-slate-900 dark:text-white">Status do Cão</span>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">
                 {ativo ? 'Cão ativo (aparece no painel diário)' : 'Inativo (arquivado temporariamente)'}
               </p>
             </div>
@@ -249,7 +249,7 @@ export const DogModal: React.FC<DogModalProps> = ({
               {ativo ? (
                 <ToggleRight className="w-8 h-8 text-emerald-500" />
               ) : (
-                <ToggleLeft className="w-8 h-8 text-slate-500" />
+                <ToggleLeft className="w-8 h-8 text-slate-400 dark:text-slate-500" />
               )}
             </button>
           </div>
@@ -272,7 +272,7 @@ export const DogModal: React.FC<DogModalProps> = ({
               type="button"
               onClick={onClose}
               disabled={isSubmitting}
-              className="flex-1 py-3 rounded-2xl border border-slate-700 bg-[#07101d] text-white font-bold text-sm hover:bg-slate-800 transition active:scale-95"
+              className="flex-1 py-3 rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-[#07101d] text-slate-900 dark:text-white font-bold text-sm hover:bg-slate-200 dark:hover:bg-slate-800 transition active:scale-95"
             >
               Cancelar
             </button>

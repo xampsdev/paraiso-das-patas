@@ -18,9 +18,11 @@ import {
   getTodayDateString,
   shiftLocalDateString,
   fetchLast7DaysAttendance,
+  fetchRecentCheckins,
   DailyAttendanceStat,
 } from '../lib/dataService';
 import { AttendanceChart7Days } from './AttendanceChart7Days';
+import { HeatmapAnalytics } from './HeatmapAnalytics';
 import { ReportExportModal } from './ReportExportModal';
 import { ConfirmModal } from './ConfirmModal';
 
@@ -49,6 +51,7 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
 }) => {
   const [isExportModalOpen, setIsExportModalOpen] = useState(false);
   const [stats7Days, setStats7Days] = useState<DailyAttendanceStat[]>([]);
+  const [recentCheckins, setRecentCheckins] = useState<Checkin[]>([]);
   const [isLoadingStats, setIsLoadingStats] = useState(false);
   const [pendingDelete, setPendingDelete] = useState<{ id: string; dogName: string } | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
@@ -59,8 +62,12 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
   const load7DaysStats = useCallback(async () => {
     setIsLoadingStats(true);
     try {
-      const data = await fetchLast7DaysAttendance();
-      setStats7Days(data);
+      const [statsData, recentData] = await Promise.all([
+        fetchLast7DaysAttendance(),
+        fetchRecentCheckins(7),
+      ]);
+      setStats7Days(statsData);
+      setRecentCheckins(recentData);
     } catch (err) {
       console.warn('Erro ao carregar estatísticas de 7 dias:', err);
     } finally {
@@ -102,25 +109,25 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-md bg-[#0d1c31] border-t border-slate-700 sm:border rounded-t-3xl sm:rounded-3xl p-5 mb-0 sm:mb-auto overflow-y-auto max-h-[90vh] shadow-2xl text-white space-y-4"
+        className="w-full max-w-md bg-white dark:bg-[#0d1c31] border-t border-slate-200 dark:border-slate-700 sm:border rounded-t-3xl sm:rounded-3xl p-5 mb-0 sm:mb-auto overflow-y-auto max-h-[90vh] shadow-2xl text-slate-900 dark:text-white space-y-4"
       >
         {/* Handle visual mobile-native */}
         <div
           aria-hidden="true"
-          className="w-12 h-1.5 rounded-full bg-slate-600 mx-auto"
+          className="w-12 h-1.5 rounded-full bg-slate-300 dark:bg-slate-600 mx-auto"
         />
 
         {/* Sheet Header */}
-        <div className="flex items-center justify-between gap-2 pb-3 border-b border-slate-700">
+        <div className="flex items-center justify-between gap-2 pb-3 border-b border-slate-200 dark:border-slate-700">
           <div className="flex items-center gap-2.5">
             <div className="w-9 h-9 rounded-xl bg-[#fffe42] text-[#07101d] flex items-center justify-center font-black">
               <CalendarIcon className="w-5 h-5" />
             </div>
             <div>
-              <h3 id="history-sheet-title" className="font-black text-base text-white">
+              <h3 id="history-sheet-title" className="font-black text-base text-slate-900 dark:text-white">
                 Histórico de Presenças
               </h3>
-              <p className="text-xs text-slate-300">
+              <p className="text-xs text-slate-500 dark:text-slate-400">
                 {formatDateDisplay(selectedDate)}
                 {selectedDate === todayStr ? ' (Hoje)' : selectedDate === yesterdayStr ? ' (Ontem)' : ''}
               </p>
@@ -141,7 +148,7 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
               type="button"
               onClick={onClose}
               aria-label="Fechar histórico"
-              className="p-2 rounded-full text-slate-300 hover:text-white bg-[#07101d] border border-slate-700 transition"
+              className="p-2 rounded-full text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white bg-slate-100 dark:bg-[#07101d] border border-slate-200 dark:border-slate-700 transition"
             >
               <X className="w-4 h-4" />
             </button>
@@ -149,11 +156,11 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
         </div>
 
         {/* Date Selector Navigation Bar */}
-        <div className="flex items-center justify-between gap-2 bg-[#07101d] border border-slate-700 p-1.5 rounded-2xl">
+        <div className="flex items-center justify-between gap-2 bg-slate-50 dark:bg-[#07101d] border border-slate-200 dark:border-slate-700 p-1.5 rounded-2xl">
           <button
             type="button"
             onClick={() => changeDateByDays(-1)}
-            className="p-2 rounded-xl bg-[#0d1c31] hover:bg-slate-800 text-white transition active:scale-95"
+            className="p-2 rounded-xl bg-white dark:bg-[#0d1c31] hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-900 dark:text-white border border-slate-200 dark:border-slate-700 transition active:scale-95"
             title="Dia anterior"
           >
             <ChevronLeft className="w-4 h-4" />
@@ -164,7 +171,7 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
               type="date"
               value={selectedDate}
               onChange={(e) => onDateChange(e.target.value)}
-              className="bg-[#0d1c31] text-[#fffe42] font-bold text-xs sm:text-sm px-3 py-1.5 rounded-xl border border-slate-700 focus:outline-none focus:border-[#fffe42]"
+              className="bg-slate-50 dark:bg-zinc-950 text-slate-900 dark:text-white font-bold text-xs sm:text-sm px-3 py-1.5 rounded-xl border border-slate-300 dark:border-slate-700 focus:outline-none focus:border-[#142e53] dark:focus:border-[#fffe42]"
             />
             {selectedDate !== todayStr && (
               <button
@@ -181,7 +188,7 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
             type="button"
             onClick={() => changeDateByDays(1)}
             disabled={selectedDate >= todayStr}
-            className="p-2 rounded-xl bg-[#0d1c31] hover:bg-slate-800 text-white transition active:scale-95 disabled:opacity-30 disabled:pointer-events-none"
+            className="p-2 rounded-xl bg-white dark:bg-[#0d1c31] hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-900 dark:text-white border border-slate-200 dark:border-slate-700 transition active:scale-95 disabled:opacity-30 disabled:pointer-events-none"
             title="Próximo dia"
           >
             <ChevronRight className="w-4 h-4" />
@@ -196,34 +203,43 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
           isLoading={isLoadingStats}
         />
 
+        {/* Mapa de Calor Horário do Pátio (07h às 18h x Últimos 7 dias) */}
+        <HeatmapAnalytics
+          checkins={recentCheckins}
+          days={7}
+          selectedDate={selectedDate}
+          onSelectDate={onDateChange}
+          isLoading={isLoadingStats}
+        />
+
         {/* Daily Metrics */}
         <div className="grid grid-cols-3 gap-2 text-center">
-          <div className="p-3 bg-[#07101d] rounded-2xl border border-slate-700">
-            <span className="text-[10px] font-bold text-slate-300 uppercase tracking-wider">Total</span>
-            <p className="text-xl font-black text-[#fffe42] mt-0.5">{total}</p>
+          <div className="p-3 bg-slate-50 dark:bg-[#07101d] rounded-2xl border border-slate-200 dark:border-slate-700">
+            <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Total</span>
+            <p className="text-xl font-black text-[#142e53] dark:text-[#fffe42] mt-0.5">{total}</p>
           </div>
-          <div className="p-3 bg-[#07101d] rounded-2xl border border-emerald-500">
-            <span className="text-[10px] font-bold text-emerald-400 uppercase tracking-wider">No Espaço</span>
-            <p className="text-xl font-black text-emerald-400 mt-0.5">{inside}</p>
+          <div className="p-3 bg-slate-50 dark:bg-[#07101d] rounded-2xl border border-emerald-500">
+            <span className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400 uppercase tracking-wider">No Espaço</span>
+            <p className="text-xl font-black text-emerald-600 dark:text-emerald-400 mt-0.5">{inside}</p>
           </div>
-          <div className="p-3 bg-[#07101d] rounded-2xl border border-slate-700">
-            <span className="text-[10px] font-bold text-slate-300 uppercase tracking-wider">Concluídos</span>
-            <p className="text-xl font-black text-white mt-0.5">{completed}</p>
+          <div className="p-3 bg-slate-50 dark:bg-[#07101d] rounded-2xl border border-slate-200 dark:border-slate-700">
+            <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Concluídos</span>
+            <p className="text-xl font-black text-slate-900 dark:text-white mt-0.5">{completed}</p>
           </div>
         </div>
 
         {/* Checkins List */}
         {isLoading ? (
-          <div className="py-10 text-center text-slate-300">
+          <div className="py-10 text-center text-slate-500 dark:text-slate-400">
             <p className="text-xs font-extrabold">Carregando histórico do dia...</p>
           </div>
         ) : checkins.length === 0 ? (
-          <div className="p-6 text-center bg-[#07101d] rounded-2xl border border-slate-700">
-            <div className="w-12 h-12 mx-auto rounded-full bg-[#0d1c31] flex items-center justify-center text-xl mb-2">
+          <div className="p-6 text-center bg-slate-50 dark:bg-[#07101d] rounded-2xl border border-slate-200 dark:border-slate-700">
+            <div className="w-12 h-12 mx-auto rounded-full bg-slate-200 dark:bg-[#0d1c31] flex items-center justify-center text-xl mb-2">
               📅
             </div>
-            <h4 className="font-bold text-white text-sm">Sem presenças nesta data</h4>
-            <p className="text-xs text-slate-300 mt-1">
+            <h4 className="font-bold text-slate-900 dark:text-white text-sm">Sem presenças nesta data</h4>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
               Nenhum check-in registrado em {formatDateDisplay(selectedDate)}.
             </p>
           </div>
@@ -239,7 +255,7 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
               return (
                 <div
                   key={item.id}
-                  className="p-3.5 rounded-2xl bg-[#07101d] border border-slate-700 flex flex-col justify-between"
+                  className="p-3.5 rounded-2xl bg-slate-50 dark:bg-[#07101d] border border-slate-200 dark:border-slate-700 flex flex-col justify-between"
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex items-center gap-2.5 min-w-0">
@@ -247,10 +263,10 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
                         {dogName.substring(0, 1)}
                       </div>
                       <div className="min-w-0">
-                        <h4 className="font-extrabold text-sm text-white flex items-center gap-2 truncate">
+                        <h4 className="font-extrabold text-sm text-slate-900 dark:text-white flex items-center gap-2 truncate">
                           <span className="truncate">{dogName}</span>
                           {isCompleted ? (
-                            <span className="text-[10px] px-2 py-0.5 rounded-sm bg-slate-700 text-white font-bold flex-shrink-0">
+                            <span className="text-[10px] px-2 py-0.5 rounded-sm bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-white font-bold flex-shrink-0">
                               Concluído
                             </span>
                           ) : (
@@ -259,7 +275,7 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
                             </span>
                           )}
                         </h4>
-                        <p className="text-xs text-slate-300 flex items-center gap-1 font-medium mt-0.5 truncate">
+                        <p className="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1 font-medium mt-0.5 truncate">
                           <User className="w-3 h-3 text-slate-400 flex-shrink-0" />
                           <span className="truncate">{tutor}</span>
                         </p>
@@ -267,31 +283,31 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
                     </div>
 
                     <div className="text-right flex-shrink-0">
-                      <div className="flex items-center justify-end gap-1 text-xs font-black text-white">
+                      <div className="flex items-center justify-end gap-1 text-xs font-black text-slate-900 dark:text-white">
                         <Clock className="w-3.5 h-3.5 text-slate-400" />
                         <span>{formatTimeShort(item.hora_entrada)}</span>
                         <span className="text-slate-400">→</span>
                         <span>{item.hora_saida ? formatTimeShort(item.hora_saida) : 'Agora'}</span>
                       </div>
-                      <span className="text-[11px] font-bold text-[#fffe42] block mt-0.5">
+                      <span className="text-[11px] font-bold text-[#142e53] dark:text-[#fffe42] block mt-0.5">
                         {duration}
                       </span>
                     </div>
                   </div>
 
                   {item.observacao_dia && (
-                    <div className="mt-2.5 p-2.5 rounded-xl bg-[#0d1c31] border border-slate-700 text-slate-200 text-xs flex items-start gap-1.5">
-                      <FileText className="w-3.5 h-3.5 text-[#fffe42] flex-shrink-0 mt-0.5" />
+                    <div className="mt-2.5 p-2.5 rounded-xl bg-white dark:bg-[#0d1c31] border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-xs flex items-start gap-1.5">
+                      <FileText className="w-3.5 h-3.5 text-[#142e53] dark:text-[#fffe42] flex-shrink-0 mt-0.5" />
                       <span>{item.observacao_dia}</span>
                     </div>
                   )}
 
-                  <div className="mt-3 pt-2.5 border-t border-slate-800 flex items-center justify-end gap-2 text-xs">
+                  <div className="mt-3 pt-2.5 border-t border-slate-200 dark:border-slate-700 flex items-center justify-end gap-2 text-xs">
                     {dog && (
                       <button
                         type="button"
                         onClick={() => onEditCheckin(dog, item)}
-                        className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[#fffe42] bg-[#0d1c31] border border-slate-700 hover:bg-slate-800 font-bold transition"
+                        className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[#142e53] dark:text-[#fffe42] bg-white dark:bg-[#0d1c31] border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 font-bold transition"
                       >
                         <Edit2 className="w-3 h-3" />
                         <span>Editar Horário</span>

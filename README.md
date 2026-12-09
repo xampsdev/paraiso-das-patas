@@ -178,4 +178,4 @@ A aplicação utiliza Web App Manifest e Service Worker (`vite-plugin-pwa`) para
 ## Licença e Autoria
 
 Distribuído sob a licença **Apache-2.0**.  
-Desenvolvido para operação de creches e daycares caninos — **CrecheCanina - Presença (Paraíso das Patas)**.
+Desenvolvido por [@xampsdev](https://github.com/xampsdev) para portfólio e operação de creches e daycares caninos — **CrecheCanina - Presença (Paraíso das Patas)**.

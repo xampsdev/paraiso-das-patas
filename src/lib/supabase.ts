@@ -3,12 +3,50 @@ import { createClient, SupabaseClient } from '@supabase/supabase-js';
 const STORAGE_KEY_URL = 'creche_supabase_url';
 const STORAGE_KEY_KEY = 'creche_supabase_anon_key';
 
+interface SupabaseSingletonState {
+  key: string;
+  client: SupabaseClient;
+}
+
+const GLOBAL_SINGLETON_SYMBOL = Symbol.for('creche_canina.supabase_singleton');
+
+function getGlobalSingleton(): SupabaseSingletonState | null {
+  const store = globalThis as Record<symbol, SupabaseSingletonState | null | undefined>;
+  return store[GLOBAL_SINGLETON_SYMBOL] ?? null;
+}
+
+function setGlobalSingleton(state: SupabaseSingletonState | null) {
+  const store = globalThis as Record<symbol, SupabaseSingletonState | null | undefined>;
+  const previous = store[GLOBAL_SINGLETON_SYMBOL];
+  if (previous && previous.client !== state?.client) {
+    // Encerra canais Realtime da instância anterior antes de descartá-la
+    void previous.client.removeAllChannels();
+  }
+  store[GLOBAL_SINGLETON_SYMBOL] = state;
+}
+
+export function normalizeSupabaseUrl(rawUrl: string): string {
+  const trimmed = rawUrl.trim();
+  if (!trimmed) return '';
+  try {
+    return new URL(trimmed).origin;
+  } catch {
+    return trimmed.replace(/\/rest\/v1\/?.*$/i, '').replace(/\/+$/, '');
+  }
+}
+
 export function getStoredSupabaseConfig(): { url: string; anonKey: string } {
-  const envUrl = (import.meta.env.VITE_SUPABASE_URL || '').trim();
+  const envUrl = normalizeSupabaseUrl(import.meta.env.VITE_SUPABASE_URL || '');
   const envKey = (import.meta.env.VITE_SUPABASE_ANON_KEY || '').trim();
 
-  const localUrl = (typeof window !== 'undefined' ? localStorage.getItem(STORAGE_KEY_URL) : '') || '';
-  const localKey = (typeof window !== 'undefined' ? localStorage.getItem(STORAGE_KEY_KEY) : '') || '';
+  const rawLocalUrl = (typeof window !== 'undefined' ? localStorage.getItem(STORAGE_KEY_URL) : '') || '';
+  const localUrl = normalizeSupabaseUrl(rawLocalUrl);
+  const localKey = ((typeof window !== 'undefined' ? localStorage.getItem(STORAGE_KEY_KEY) : '') || '').trim();
+
+  // Autocorreção de URLs legadas salvas com path (ex: /rest/v1) no localStorage
+  if (typeof window !== 'undefined' && rawLocalUrl && localUrl && rawLocalUrl !== localUrl) {
+    localStorage.setItem(STORAGE_KEY_URL, localUrl);
+  }
 
   return {
     url: localUrl || envUrl,
@@ -18,9 +56,18 @@ export function getStoredSupabaseConfig(): { url: string; anonKey: string } {
 
 export function saveStoredSupabaseConfig(url: string, anonKey: string) {
   if (typeof window !== 'undefined') {
-    localStorage.setItem(STORAGE_KEY_URL, url.trim());
-    localStorage.setItem(STORAGE_KEY_KEY, anonKey.trim());
-    cachedClient = null; // Invalidate cached client
+    const normalizedUrl = normalizeSupabaseUrl(url);
+    const trimmedKey = anonKey.trim();
+    const nextCacheKey = `${normalizedUrl}::${trimmedKey}`;
+
+    localStorage.setItem(STORAGE_KEY_URL, normalizedUrl);
+    localStorage.setItem(STORAGE_KEY_KEY, trimmedKey);
+
+    // Só invalida o singleton se as credenciais realmente mudaram
+    const existing = getGlobalSingleton();
+    if (existing && existing.key !== nextCacheKey) {
+      setGlobalSingleton(null);
+    }
   }
 }
 
@@ -28,7 +75,7 @@ export function clearStoredSupabaseConfig() {
   if (typeof window !== 'undefined') {
     localStorage.removeItem(STORAGE_KEY_URL);
     localStorage.removeItem(STORAGE_KEY_KEY);
-    cachedClient = null;
+    setGlobalSingleton(null);
   }
 }
 
@@ -36,7 +83,7 @@ export function isSupabaseConfigured(): boolean {
   const { url, anonKey } = getStoredSupabaseConfig();
   return (
     Boolean(url) &&
-    url.startsWith('http') &&
+    /^https?:\/\//i.test(url) &&
     !url.includes('xyzcompany') &&
     !url.includes('your-project') &&
     Boolean(anonKey) &&
@@ -44,24 +91,29 @@ export function isSupabaseConfigured(): boolean {
   );
 }
 
-let cachedClient: SupabaseClient | null = null;
-
 export function getSupabase(): SupabaseClient | null {
-  if (cachedClient) return cachedClient;
-
   const { url, anonKey } = getStoredSupabaseConfig();
-  if (!url || !anonKey || !isSupabaseConfigured()) {
+  const normalizedUrl = normalizeSupabaseUrl(url);
+  if (!normalizedUrl || !anonKey || !isSupabaseConfigured()) {
     return null;
   }
 
+  const cacheKey = `${normalizedUrl}::${anonKey}`;
+  const existing = getGlobalSingleton();
+  if (existing && existing.key === cacheKey) {
+    return existing.client;
+  }
+
   try {
-    cachedClient = createClient(url, anonKey, {
+    const client = createClient(normalizedUrl, anonKey, {
       auth: {
-        persistSession: true,
-        autoRefreshToken: true,
+        persistSession: false,
+        autoRefreshToken: false,
+        detectSessionInUrl: false,
       },
     });
-    return cachedClient;
+    setGlobalSingleton({ key: cacheKey, client });
+    return client;
   } catch (error) {
     console.error('Falha ao inicializar cliente Supabase:', error);
     return null;

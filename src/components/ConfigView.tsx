@@ -18,6 +18,7 @@ import {
   clearStoredSupabaseConfig,
   isSupabaseConfigured,
   getSupabase,
+  normalizeSupabaseUrl,
   SUPABASE_SQL_SCHEMA,
 } from '../lib/supabase';
 import { syncLocalToSupabase } from '../lib/dataService';
@@ -47,7 +48,9 @@ export const ConfigView: React.FC<ConfigViewProps> = ({
   const isConfigured = isSupabaseConfigured();
 
   const handleSave = async () => {
-    saveStoredSupabaseConfig(url, anonKey);
+    const cleanUrl = normalizeSupabaseUrl(url);
+    setUrl(cleanUrl);
+    saveStoredSupabaseConfig(cleanUrl, anonKey);
     setTestResult(null);
     onConfigChanged();
   };
@@ -61,7 +64,9 @@ export const ConfigView: React.FC<ConfigViewProps> = ({
   };
 
   const handleTestConnection = async () => {
-    saveStoredSupabaseConfig(url, anonKey);
+    const cleanUrl = normalizeSupabaseUrl(url);
+    setUrl(cleanUrl);
+    saveStoredSupabaseConfig(cleanUrl, anonKey);
     setIsTesting(true);
     setTestResult(null);
 

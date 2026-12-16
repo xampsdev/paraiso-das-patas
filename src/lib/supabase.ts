@@ -120,6 +120,8 @@ export function getSupabase(): SupabaseClient | null {
   }
 }
 
+export const getSupabaseClient = getSupabase;
+
 export const SUPABASE_SQL_SCHEMA = `-- Cole este script no SQL Editor do seu projeto Supabase:
 
 -- 1. Criação da tabela "dogs"

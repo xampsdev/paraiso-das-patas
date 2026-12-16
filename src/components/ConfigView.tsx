@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   Database,
   Check,
@@ -11,6 +11,7 @@ import {
   Sun,
   Moon,
   Settings2,
+  UploadCloud,
 } from 'lucide-react';
 import {
   getStoredSupabaseConfig,
@@ -21,8 +22,9 @@ import {
   normalizeSupabaseUrl,
   SUPABASE_SQL_SCHEMA,
 } from '../lib/supabase';
-import { syncLocalToSupabase } from '../lib/dataService';
+import { syncLocalStorageToSupabase, getLocalStorageSummary } from '../lib/dataService';
 import { useTheme } from '../hooks/useTheme';
+import { ConfirmModal } from './ConfirmModal';
 
 export interface ConfigViewProps {
   isOpen: boolean;
@@ -42,10 +44,21 @@ export const ConfigView: React.FC<ConfigViewProps> = ({
   const [testResult, setTestResult] = useState<{ success: boolean; message: string } | null>(null);
   const [copiedSql, setCopiedSql] = useState(false);
   const [isSyncing, setIsSyncing] = useState(false);
-  const [syncResult, setSyncResult] = useState<string | null>(null);
+  const [isSyncConfirmOpen, setIsSyncConfirmOpen] = useState(false);
+  const [syncResult, setSyncResult] = useState<{ success: boolean; message: string } | null>(null);
+  const [localCounts, setLocalCounts] = useState(() => getLocalStorageSummary());
 
   const { theme, setTheme, isDark, toggleTheme } = useTheme();
   const isConfigured = isSupabaseConfigured();
+
+  useEffect(() => {
+    if (isOpen) {
+      setLocalCounts(getLocalStorageSummary());
+      const latestConfig = getStoredSupabaseConfig();
+      setUrl(latestConfig.url);
+      setAnonKey(latestConfig.anonKey);
+    }
+  }, [isOpen]);
 
   const handleSave = async () => {
     const cleanUrl = normalizeSupabaseUrl(url);
@@ -60,6 +73,7 @@ export const ConfigView: React.FC<ConfigViewProps> = ({
     setUrl('');
     setAnonKey('');
     setTestResult(null);
+    setSyncResult(null);
     onConfigChanged();
   };
 
@@ -119,18 +133,24 @@ export const ConfigView: React.FC<ConfigViewProps> = ({
     setTimeout(() => setCopiedSql(false), 2500);
   };
 
-  const handleSyncData = async () => {
+  const handleConfirmSyncData = async () => {
+    setIsSyncConfirmOpen(false);
     setIsSyncing(true);
     setSyncResult(null);
     try {
-      const result = await syncLocalToSupabase();
-      setSyncResult(
-        `Sincronização concluída: ${result.dogsCount} cães e ${result.checkinsCount} checkins enviados.`
-      );
+      const { dogsSynced, checkinsSynced } = await syncLocalStorageToSupabase();
+      setSyncResult({
+        success: true,
+        message: `Sincronização concluída com sucesso: ${dogsSynced} cães e ${checkinsSynced} check-ins enviados para a nuvem.`,
+      });
+      setLocalCounts(getLocalStorageSummary());
       onConfigChanged();
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Erro ao sincronizar';
-      setSyncResult(`Falha ao sincronizar: ${msg}`);
+      const msg = err instanceof Error ? err.message : 'Erro ao sincronizar dados locais.';
+      setSyncResult({
+        success: false,
+        message: `Falha na sincronização: ${msg}`,
+      });
     } finally {
       setIsSyncing(false);
     }
@@ -340,30 +360,54 @@ export const ConfigView: React.FC<ConfigViewProps> = ({
           )}
         </div>
 
-        {/* Sync Local Data */}
-        {isConfigured && (
-          <div className="bg-slate-50 dark:bg-[#07101d] p-3.5 rounded-2xl border border-slate-200 dark:border-slate-700 space-y-2">
-            <div className="flex items-center justify-between gap-2">
-              <div>
-                <h4 className="font-extrabold text-xs text-slate-900 dark:text-white">Migrar dados locais</h4>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                  Envia cães e check-ins locais para o Supabase.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={handleSyncData}
-                disabled={isSyncing}
-                className="flex-shrink-0 px-3 py-2 rounded-xl bg-emerald-500 text-[#07101d] font-black text-xs hover:bg-emerald-400 transition"
-              >
-                {isSyncing ? 'Enviando...' : 'Migrar'}
-              </button>
-            </div>
-            {syncResult && (
-              <p className="text-xs font-bold text-emerald-700 dark:text-emerald-400">{syncResult}</p>
-            )}
+        {/* Sincronização Manual LocalStorage -> Supabase */}
+        <div className="bg-white dark:bg-[#0d1c31] p-4 rounded-2xl border border-slate-200 dark:border-slate-700 space-y-3">
+          <div className="space-y-1">
+            <h4 className="font-extrabold text-sm text-slate-900 dark:text-white">
+              Sincronização de Dados Locais
+            </h4>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              {localCounts.dogsCount} {localCounts.dogsCount === 1 ? 'cão' : 'cães'} e{' '}
+              {localCounts.checkinsCount}{' '}
+              {localCounts.checkinsCount === 1 ? 'check-in local' : 'check-ins locais'}
+            </p>
           </div>
-        )}
+
+          <button
+            type="button"
+            onClick={() => setIsSyncConfirmOpen(true)}
+            disabled={!isConfigured || isSyncing}
+            className="w-full py-3 px-4 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-[#07101d] font-black text-xs flex items-center justify-center gap-2 transition active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            {isSyncing ? (
+              <RefreshCw className="w-4 h-4 animate-spin" />
+            ) : (
+              <UploadCloud className="w-4 h-4 stroke-[2.5]" />
+            )}
+            <span>
+              {isSyncing ? 'Sincronizando...' : 'Enviar dados locais para a nuvem'}
+            </span>
+          </button>
+
+          {!isConfigured && (
+            <p className="text-[11px] text-slate-500 dark:text-slate-400">
+              Configure e salve as credenciais do Supabase acima para habilitar o envio.
+            </p>
+          )}
+
+          {syncResult && (
+            <div
+              role="status"
+              className={`p-3 rounded-xl text-xs font-extrabold border bg-white dark:bg-[#0d1c31] ${
+                syncResult.success
+                  ? 'border-emerald-500 text-emerald-700 dark:text-emerald-400'
+                  : 'border-red-500 text-red-700 dark:text-red-400'
+              }`}
+            >
+              {syncResult.message}
+            </div>
+          )}
+        </div>
 
         {/* SQL Schema */}
         <div className="border-t border-slate-200 dark:border-slate-700 pt-3 space-y-2">
@@ -405,6 +449,22 @@ export const ConfigView: React.FC<ConfigViewProps> = ({
           </button>
         </div>
       </div>
+
+      <ConfirmModal
+        isOpen={isSyncConfirmOpen}
+        title="Enviar dados locais para a nuvem"
+        description={`Deseja enviar ${localCounts.dogsCount} ${
+          localCounts.dogsCount === 1 ? 'cão' : 'cães'
+        } e ${localCounts.checkinsCount} ${
+          localCounts.checkinsCount === 1 ? 'check-in' : 'check-ins'
+        } do armazenamento local para o Supabase? Registros existentes serão atualizados sem duplicação.`}
+        confirmLabel="Enviar agora"
+        cancelLabel="Cancelar"
+        variant="primary"
+        isLoading={isSyncing}
+        onConfirm={handleConfirmSyncData}
+        onCancel={() => setIsSyncConfirmOpen(false)}
+      />
     </div>
   );
 };

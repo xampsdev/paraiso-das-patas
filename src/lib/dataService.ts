@@ -1,5 +1,5 @@
 import { Dog, Checkin } from '../types';
-import { getSupabase, isSupabaseConfigured } from './supabase';
+import { getSupabase, getSupabaseClient, isSupabaseConfigured } from './supabase';
 
 const LOCAL_STORAGE_DOGS = 'creche_local_dogs_v1';
 const LOCAL_STORAGE_CHECKINS = 'creche_local_checkins_v1';
@@ -627,38 +627,171 @@ export async function deleteCheckin(checkinId: string): Promise<boolean> {
   return true;
 }
 
-export async function syncLocalToSupabase(): Promise<{ dogsCount: number; checkinsCount: number }> {
-  const supabase = getSupabase();
-  if (!supabase) throw new Error('Supabase não está configurado.');
+const UPSERT_BATCH_SIZE = 50;
 
-  const localDogs = getLocalDogs();
-  const localCheckins = getLocalCheckins();
+function safeParseLocalArray<T>(storageKey: string): T[] {
+  if (typeof window === 'undefined') return [];
+  const raw = localStorage.getItem(storageKey);
+  if (!raw) return [];
+  try {
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as T[]) : [];
+  } catch {
+    return [];
+  }
+}
 
-  let dogsAdded = 0;
-  let checkinsAdded = 0;
+export function getLocalStorageSummary(): { dogsCount: number; checkinsCount: number } {
+  const dogs = safeParseLocalArray<Dog>(LOCAL_STORAGE_DOGS);
+  const checkins = safeParseLocalArray<Checkin>(LOCAL_STORAGE_CHECKINS);
+  return {
+    dogsCount: dogs.length,
+    checkinsCount: checkins.length,
+  };
+}
 
-  // Insert dogs
+function getCheckinCompletenessScore(checkin: Checkin): number {
+  let score = 0;
+  if (checkin.hora_saida) score += 4;
+  if (checkin.foto_base64) score += 2;
+  if (checkin.observacao_dia) score += 1;
+  return score;
+}
+
+export async function syncLocalStorageToSupabase(): Promise<{
+  dogsSynced: number;
+  checkinsSynced: number;
+}> {
+  if (!isSupabaseConfigured()) {
+    throw new Error('Supabase não está configurado. Preencha URL e Anon Key antes de sincronizar.');
+  }
+
+  const supabase = getSupabaseClient();
+  if (!supabase) {
+    throw new Error('Não foi possível inicializar o cliente do Supabase.');
+  }
+
+  const localDogs = safeParseLocalArray<Dog>(LOCAL_STORAGE_DOGS);
+  const localCheckins = safeParseLocalArray<Checkin>(LOCAL_STORAGE_CHECKINS);
+
+  // Passo A: Deduplica cães locais por id e sanitiza estritamente as colunas da tabela dogs
+  const dogsById = new Map<string, Dog>();
   for (const dog of localDogs) {
-    const { id, created_at, ...cleanDog } = dog;
-    const { data, error } = await supabase
-      .from('dogs')
-      .insert([cleanDog])
-      .select()
-      .single();
+    if (!dog || typeof dog.id !== 'string' || !dog.id.trim()) continue;
+    dogsById.set(dog.id.trim(), dog);
+  }
 
-    if (!error && data) {
-      dogsAdded++;
-      // Sync checkins for this dog
-      const dogCheckins = localCheckins.filter((c) => c.dog_id === id);
-      for (const chk of dogCheckins) {
-        const { id: chkId, created_at: chkCreated, dog: _dog, ...cleanChk } = chk;
-        await supabase.from('checkins').insert([{ ...cleanChk, dog_id: data.id }]);
-        checkinsAdded++;
-      }
+  const nowIso = new Date().toISOString();
+  const sanitizedDogs = Array.from(dogsById.values()).map((d) => ({
+    id: d.id.trim(),
+    nome: d.nome,
+    tutor_nome: d.tutor_nome,
+    telefone: d.telefone,
+    observacoes: d.observacoes || null,
+    ativo: d.ativo ?? true,
+    created_at: d.created_at || nowIso,
+  }));
+
+  let dogsSynced = 0;
+  for (let i = 0; i < sanitizedDogs.length; i += UPSERT_BATCH_SIZE) {
+    const batch = sanitizedDogs.slice(i, i + UPSERT_BATCH_SIZE);
+    const { error } = await supabase.from('dogs').upsert(batch, { onConflict: 'id' });
+    if (error) {
+      throw new Error(error.message);
+    }
+    dogsSynced += batch.length;
+  }
+
+  // Passo B: Somente após sucesso de dogs, garante integridade de FK para checkins
+  const validDogIds = new Set<string>(sanitizedDogs.map((d) => d.id));
+  const missingDogIds = Array.from(
+    new Set(
+      localCheckins
+        .map((c) => (typeof c?.dog_id === 'string' ? c.dog_id.trim() : ''))
+        .filter((id) => Boolean(id) && !validDogIds.has(id))
+    )
+  );
+
+  for (let i = 0; i < missingDogIds.length; i += UPSERT_BATCH_SIZE) {
+    const idBatch = missingDogIds.slice(i, i + UPSERT_BATCH_SIZE);
+    const { data: remoteDogs, error: lookupError } = await supabase
+      .from('dogs')
+      .select('id')
+      .in('id', idBatch);
+
+    if (lookupError) {
+      throw new Error(lookupError.message);
+    }
+    remoteDogs?.forEach((row: { id: string }) => {
+      if (row.id) validDogIds.add(row.id);
+    });
+  }
+
+  // Deduplica por (dog_id, data) mantendo o registro mais completo/recente para evitar colisão no mesmo batch
+  const checkinsByCompositeKey = new Map<string, Checkin>();
+  for (const checkin of localCheckins) {
+    if (
+      !checkin ||
+      typeof checkin.id !== 'string' ||
+      !checkin.id.trim() ||
+      typeof checkin.dog_id !== 'string' ||
+      !checkin.dog_id.trim() ||
+      !checkin.data ||
+      !checkin.hora_entrada
+    ) {
+      continue;
+    }
+
+    const dogId = checkin.dog_id.trim();
+    if (!validDogIds.has(dogId)) continue;
+
+    const compositeKey = `${dogId}|${checkin.data}`;
+    const existing = checkinsByCompositeKey.get(compositeKey);
+    if (!existing) {
+      checkinsByCompositeKey.set(compositeKey, checkin);
+      continue;
+    }
+
+    const existingScore = getCheckinCompletenessScore(existing);
+    const candidateScore = getCheckinCompletenessScore(checkin);
+    const existingTs = existing.created_at ? Date.parse(existing.created_at) : 0;
+    const candidateTs = checkin.created_at ? Date.parse(checkin.created_at) : 0;
+
+    if (candidateScore > existingScore || (candidateScore === existingScore && candidateTs >= existingTs)) {
+      checkinsByCompositeKey.set(compositeKey, checkin);
     }
   }
 
-    return { dogsCount: dogsAdded, checkinsCount: checkinsAdded };
+  // Sanitização estrita (remove propriedades aninhadas de UI como checkin.dog)
+  const sanitizedCheckins = Array.from(checkinsByCompositeKey.values()).map((c) => ({
+    id: c.id.trim(),
+    dog_id: c.dog_id.trim(),
+    data: c.data,
+    hora_entrada: c.hora_entrada,
+    hora_saida: c.hora_saida || null,
+    observacao_dia: c.observacao_dia || null,
+    foto_base64: c.foto_base64 || null,
+    created_at: c.created_at || nowIso,
+  }));
+
+  let checkinsSynced = 0;
+  for (let i = 0; i < sanitizedCheckins.length; i += UPSERT_BATCH_SIZE) {
+    const batch = sanitizedCheckins.slice(i, i + UPSERT_BATCH_SIZE);
+    const { error } = await supabase
+      .from('checkins')
+      .upsert(batch, { onConflict: 'dog_id,data' });
+    if (error) {
+      throw new Error(error.message);
+    }
+    checkinsSynced += batch.length;
+  }
+
+  return { dogsSynced, checkinsSynced };
+}
+
+export async function syncLocalToSupabase(): Promise<{ dogsCount: number; checkinsCount: number }> {
+  const { dogsSynced, checkinsSynced } = await syncLocalStorageToSupabase();
+  return { dogsCount: dogsSynced, checkinsCount: checkinsSynced };
 }
 
 export interface DailyAttendanceStat {

@@ -18,8 +18,8 @@ import {
   saveStoredSupabaseConfig,
   clearStoredSupabaseConfig,
   isSupabaseConfigured,
-  getSupabase,
   normalizeSupabaseUrl,
+  testSupabaseConnection,
   SUPABASE_SQL_SCHEMA,
 } from '../lib/supabase';
 import { syncLocalStorageToSupabase, getLocalStorageSummary } from '../lib/dataService';
@@ -80,47 +80,22 @@ export const ConfigView: React.FC<ConfigViewProps> = ({
   const handleTestConnection = async () => {
     const cleanUrl = normalizeSupabaseUrl(url);
     setUrl(cleanUrl);
-    saveStoredSupabaseConfig(cleanUrl, anonKey);
     setIsTesting(true);
     setTestResult(null);
 
-    const client = getSupabase();
-    if (!client) {
-      setTestResult({
-        success: false,
-        message: 'Preencha a URL e a Anon Key válidas do Supabase.',
-      });
-      setIsTesting(false);
-      return;
-    }
-
     try {
-      const { error } = await client.from('dogs').select('count', { count: 'exact', head: true });
-      if (error) {
-        if (error.code === '42P01' || error.message?.includes('relation "public.dogs" does not exist')) {
-          setTestResult({
-            success: false,
-            message:
-              'Conectou ao Supabase! Porém a tabela "dogs" ainda não foi criada. Copie o script SQL abaixo e execute no SQL Editor.',
-          });
-        } else {
-          setTestResult({
-            success: false,
-            message: `Erro do Supabase: ${error.message} (${error.code || 'sem código'})`,
-          });
-        }
-      } else {
-        setTestResult({
-          success: true,
-          message: 'Conexão com o Supabase estabelecida com sucesso e tabelas detectadas!',
-        });
+      const result = await testSupabaseConnection(cleanUrl, anonKey);
+      setTestResult({ success: result.success, message: result.message });
+
+      if (result.success) {
+        saveStoredSupabaseConfig(result.normalizedUrl, anonKey);
         onConfigChanged();
       }
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Falha ao testar conexão';
+      const msg = err instanceof Error ? err.message : String(err);
       setTestResult({
         success: false,
-        message: `Falha na requisição: ${msg}`,
+        message: `Falha inesperada na requisição: ${msg}`,
       });
     } finally {
       setIsTesting(false);
@@ -349,7 +324,8 @@ export const ConfigView: React.FC<ConfigViewProps> = ({
 
           {testResult && (
             <div
-              className={`p-3 rounded-xl text-xs font-extrabold border bg-slate-50 dark:bg-[#07101d] ${
+              role={testResult.success ? 'status' : 'alert'}
+              className={`p-3 rounded-xl text-xs font-extrabold border break-words bg-slate-50 dark:bg-[#07101d] ${
                 testResult.success
                   ? 'text-emerald-700 dark:text-emerald-400 border-emerald-500'
                   : 'text-red-700 dark:text-red-400 border-red-500'

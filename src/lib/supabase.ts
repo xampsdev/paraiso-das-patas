@@ -122,6 +122,84 @@ export function getSupabase(): SupabaseClient | null {
 
 export const getSupabaseClient = getSupabase;
 
+export async function testSupabaseConnection(
+  urlInput: string,
+  keyInput: string
+): Promise<{ success: boolean; message: string; normalizedUrl: string }> {
+  const normalizedUrl = normalizeSupabaseUrl(urlInput);
+  const trimmedKey = keyInput.trim();
+
+  if (
+    !normalizedUrl ||
+    !/^https?:\/\//i.test(normalizedUrl) ||
+    normalizedUrl.includes('xyzcompany') ||
+    normalizedUrl.includes('your-project') ||
+    !trimmedKey ||
+    trimmedKey.length <= 20
+  ) {
+    return {
+      success: false,
+      message: 'Preencha uma SUPABASE_URL válida (https://...) e uma SUPABASE_ANON_KEY válida.',
+      normalizedUrl,
+    };
+  }
+
+  try {
+    const cacheKey = `${normalizedUrl}::${trimmedKey}`;
+    const existing = getGlobalSingleton();
+    const client =
+      existing && existing.key === cacheKey
+        ? existing.client
+        : createClient(normalizedUrl, trimmedKey, {
+            auth: {
+              persistSession: false,
+              autoRefreshToken: false,
+              detectSessionInUrl: false,
+            },
+          });
+
+    // Usa GET simples (sem head: true) para receber corpo JSON completo em erros HTTP/PostgREST
+    const { error, status, statusText } = await client.from('dogs').select('id').limit(1);
+
+    if (error) {
+      const httpStatus = [status ? `HTTP ${status}` : '', statusText || '']
+        .filter(Boolean)
+        .join(' ');
+      const parts: string[] = [];
+      if (httpStatus) parts.push(httpStatus);
+      if (error.code) parts.push(`Código: ${error.code}`);
+      if (error.message) parts.push(`Mensagem: ${error.message}`);
+      if (error.details) parts.push(`Detalhes: ${error.details}`);
+      if (error.hint) parts.push(`Dica: ${error.hint}`);
+
+      const diagnostic =
+        parts.length > 0 ? parts.join(' | ') : 'Resposta de erro sem detalhes retornada pelo Supabase.';
+
+      return {
+        success: false,
+        message: `Erro do Supabase (${diagnostic})`,
+        normalizedUrl,
+      };
+    }
+
+    const okStatus = [status ? `HTTP ${status}` : 'HTTP 200', statusText || '']
+      .filter(Boolean)
+      .join(' ');
+    return {
+      success: true,
+      message: `Conexão com o Supabase estabelecida com sucesso (${okStatus}) e tabela "dogs" detectada!`,
+      normalizedUrl,
+    };
+  } catch (err: unknown) {
+    const errorDetail = err instanceof Error ? err.message : String(err);
+    return {
+      success: false,
+      message: `Falha de rede/DNS/CORS ao acessar ${normalizedUrl}: ${errorDetail}`,
+      normalizedUrl,
+    };
+  }
+}
+
 export const SUPABASE_SQL_SCHEMA = `-- Cole este script no SQL Editor do seu projeto Supabase:
 
 -- 1. Criação da tabela "dogs"

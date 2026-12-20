@@ -1,10 +1,12 @@
 export interface Dog {
   id: string;
   nome: string;
+  raca?: string | null;
   tutor_nome: string;
   telefone: string;
   observacoes: string | null;
   ativo: boolean;
+  foto_base64?: string | null;
   created_at?: string;
 }
 

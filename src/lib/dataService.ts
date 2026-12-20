@@ -105,6 +105,15 @@ export function parseAlerts(observacoes: string | null): Array<'MEDICACAO' | 'AT
   return alerts;
 }
 
+export function normalizeSearchText(value: string | null | undefined): string {
+  if (!value) return '';
+  return value
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .trim();
+}
+
 // Seed inicial com os dados reais da creche
 function getInitialDogs(): Dog[] {
   return [
@@ -313,24 +322,44 @@ export async function fetchAllDogs(): Promise<Dog[]> {
         .order('nome', { ascending: true });
 
       if (error) throw error;
-      if (data) return data as Dog[];
+      if (data) {
+        return (data as Dog[]).map((d) => ({
+          ...d,
+          raca: d.raca?.trim() || null,
+          foto_base64: d.foto_base64 || null,
+        }));
+      }
     } catch (err) {
       console.warn('Erro ao buscar cães do Supabase, usando local:', err);
     }
   }
 
-  // Fallback to local
-  const dogs = getLocalDogs();
+  // Fallback to local (compatível com registros legados sem a propriedade raca)
+  const dogs = getLocalDogs().map((d) => ({
+    ...d,
+    raca: d.raca?.trim() || null,
+    foto_base64: d.foto_base64 || null,
+  }));
   return dogs.sort((a, b) => a.nome.localeCompare(b.nome));
 }
 
 export async function createDog(dogData: Omit<Dog, 'id' | 'created_at'>): Promise<Dog> {
+  const payload = {
+    nome: dogData.nome,
+    raca: dogData.raca?.trim() || null,
+    tutor_nome: dogData.tutor_nome,
+    telefone: dogData.telefone,
+    observacoes: dogData.observacoes || null,
+    ativo: dogData.ativo ?? true,
+    foto_base64: dogData.foto_base64 || null,
+  };
+
   const supabase = getSupabase();
   if (supabase) {
     try {
       const { data, error } = await supabase
         .from('dogs')
-        .insert([dogData])
+        .insert([payload])
         .select()
         .single();
 
@@ -343,7 +372,7 @@ export async function createDog(dogData: Omit<Dog, 'id' | 'created_at'>): Promis
 
   // Fallback local
   const newDog: Dog = {
-    ...dogData,
+    ...payload,
     id: 'local_' + Math.random().toString(36).substring(2, 9),
     created_at: new Date().toISOString(),
   };
@@ -355,12 +384,18 @@ export async function createDog(dogData: Omit<Dog, 'id' | 'created_at'>): Promis
 }
 
 export async function updateDog(id: string, updates: Partial<Dog>): Promise<Dog> {
+  const sanitizedUpdates: Partial<Dog> = {
+    ...updates,
+    ...(updates.raca !== undefined ? { raca: updates.raca?.trim() || null } : {}),
+    ...(updates.foto_base64 !== undefined ? { foto_base64: updates.foto_base64 || null } : {}),
+  };
+
   const supabase = getSupabase();
   if (supabase) {
     try {
       const { data, error } = await supabase
         .from('dogs')
-        .update(updates)
+        .update(sanitizedUpdates)
         .eq('id', id)
         .select()
         .single();
@@ -375,7 +410,7 @@ export async function updateDog(id: string, updates: Partial<Dog>): Promise<Dog>
   const current = getLocalDogs();
   const index = current.findIndex((d) => d.id === id);
   if (index >= 0) {
-    current[index] = { ...current[index], ...updates };
+    current[index] = { ...current[index], ...sanitizedUpdates };
     saveLocalDogs(current);
     return current[index];
   }
@@ -685,10 +720,12 @@ export async function syncLocalStorageToSupabase(): Promise<{
   const sanitizedDogs = Array.from(dogsById.values()).map((d) => ({
     id: d.id.trim(),
     nome: d.nome,
+    raca: d.raca?.trim() || null,
     tutor_nome: d.tutor_nome,
     telefone: d.telefone,
     observacoes: d.observacoes || null,
     ativo: d.ativo ?? true,
+    foto_base64: d.foto_base64 || null,
     created_at: d.created_at || nowIso,
   }));
 

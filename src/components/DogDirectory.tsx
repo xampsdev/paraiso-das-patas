@@ -1,6 +1,8 @@
 import React, { useState, useMemo } from 'react';
 import { Plus, Search, Edit3, Phone, MessageCircle, AlertCircle, User, Dog as DogIcon, X } from 'lucide-react';
 import { Dog } from '../types';
+import { DogAvatar } from './DogAvatar';
+import { normalizeSearchText } from '../lib/dataService';
 
 interface DogDirectoryProps {
   isOpen: boolean;
@@ -19,23 +21,44 @@ export const DogDirectory: React.FC<DogDirectoryProps> = ({
 }) => {
   const [searchTerm, setSearchTerm] = useState('');
   const [filterStatus, setFilterStatus] = useState<'todos' | 'ativos' | 'inativos'>('ativos');
+  const [selectedRaca, setSelectedRaca] = useState<string>('todas');
+
+  const availableRacas = useMemo(() => {
+    const unique = new Map<string, string>();
+    dogs.forEach((dog) => {
+      const cleaned = dog.raca?.trim();
+      if (!cleaned) return;
+      const key = normalizeSearchText(cleaned);
+      if (!unique.has(key)) {
+        unique.set(key, cleaned);
+      }
+    });
+    return Array.from(unique.values()).sort((a, b) => a.localeCompare(b, 'pt-BR'));
+  }, [dogs]);
 
   const filteredDogs = useMemo(() => {
-    const term = searchTerm.trim().toLowerCase();
+    const normalizedTerm = normalizeSearchText(searchTerm);
+    const normalizedSelectedRaca =
+      selectedRaca === 'todas' ? '' : normalizeSearchText(selectedRaca);
 
     return dogs.filter((dog) => {
       if (filterStatus === 'ativos' && !dog.ativo) return false;
       if (filterStatus === 'inativos' && dog.ativo) return false;
 
-      if (term) {
-        const nameMatch = dog.nome.toLowerCase().includes(term);
-        const tutorMatch = dog.tutor_nome.toLowerCase().includes(term);
-        return nameMatch || tutorMatch;
+      if (normalizedSelectedRaca) {
+        if (normalizeSearchText(dog.raca) !== normalizedSelectedRaca) return false;
+      }
+
+      if (normalizedTerm) {
+        const nameMatch = normalizeSearchText(dog.nome).includes(normalizedTerm);
+        const tutorMatch = normalizeSearchText(dog.tutor_nome).includes(normalizedTerm);
+        const racaMatch = normalizeSearchText(dog.raca).includes(normalizedTerm);
+        return nameMatch || tutorMatch || racaMatch;
       }
 
       return true;
     });
-  }, [dogs, filterStatus, searchTerm]);
+  }, [dogs, filterStatus, selectedRaca, searchTerm]);
 
   if (!isOpen) return null;
 
@@ -112,7 +135,7 @@ export const DogDirectory: React.FC<DogDirectoryProps> = ({
               type="text"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="Pesquisar cão ou tutor..."
+              placeholder="Pesquisar cão, raça ou tutor..."
               className="w-full pl-10 pr-9 py-2.5 rounded-xl bg-slate-50 dark:bg-zinc-950 border border-slate-300 dark:border-slate-700 text-sm font-bold text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:border-[#142e53] dark:focus:border-[#fffe42]"
             />
             {searchTerm && (
@@ -161,6 +184,22 @@ export const DogDirectory: React.FC<DogDirectoryProps> = ({
               Todos ({dogs.length})
             </button>
           </div>
+
+          {availableRacas.length > 0 && (
+            <select
+              aria-label="Filtrar por raça"
+              value={selectedRaca}
+              onChange={(e) => setSelectedRaca(e.target.value)}
+              className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-zinc-950 border border-slate-300 dark:border-slate-700 text-xs font-bold text-slate-900 dark:text-white focus:outline-none focus:border-[#142e53] dark:focus:border-[#fffe42]"
+            >
+              <option value="todas">Todas as raças ({availableRacas.length})</option>
+              {availableRacas.map((breed) => (
+                <option key={breed} value={breed}>
+                  {breed}
+                </option>
+              ))}
+            </select>
+          )}
         </div>
 
         {/* Dog cards list */}
@@ -180,9 +219,7 @@ export const DogDirectory: React.FC<DogDirectoryProps> = ({
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex items-center gap-2.5 min-w-0">
-                    <div className="w-10 h-10 rounded-xl bg-[#142e53] text-[#fffe42] flex items-center justify-center font-black text-base flex-shrink-0">
-                      {dog.nome.substring(0, 1)}
-                    </div>
+                    <DogAvatar nome={dog.nome} foto={dog.foto_base64} size="md" />
                     <div className="min-w-0">
                       <h4 className="font-black text-base text-slate-900 dark:text-white flex items-center gap-1.5 truncate">
                         <span className="truncate">{dog.nome}</span>
@@ -194,7 +231,10 @@ export const DogDirectory: React.FC<DogDirectoryProps> = ({
                       </h4>
                       <p className="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1 mt-0.5 font-medium truncate">
                         <User className="w-3 h-3 text-slate-400 flex-shrink-0" />
-                        <span className="truncate">{dog.tutor_nome}</span>
+                        <span className="truncate">
+                          {dog.tutor_nome}
+                          {dog.raca ? ` • ${dog.raca}` : ''}
+                        </span>
                       </p>
                     </div>
                   </div>

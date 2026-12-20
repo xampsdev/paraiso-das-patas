@@ -14,7 +14,13 @@ import {
   CheckCircle2,
 } from 'lucide-react';
 import { Dog, Checkin, AttendanceStatus, FilterTab } from '../types';
-import { calculateDuration, parseAlerts, DogAlertType } from '../lib/dataService';
+import {
+  calculateDuration,
+  parseAlerts,
+  DogAlertType,
+  normalizeSearchText,
+} from '../lib/dataService';
+import { DogAvatar } from './DogAvatar';
 
 const ALERT_BADGE_CONFIG: Record<DogAlertType, { label: string; className: string }> = {
   MEDICACAO: {
@@ -56,7 +62,7 @@ interface SwipeableDogCardProps {
   duration?: string;
   alerts: DogAlertType[];
   isCheckingIn: boolean;
-  onSwipeCheckin: (dogId: string) => Promise<void>;
+  onSwipeCheckin: (dog: Dog) => void;
   onSwipeCheckout: (dog: Dog, checkin: Checkin) => void;
 }
 
@@ -94,10 +100,11 @@ const SwipeableDogCard: React.FC<SwipeableDogCardProps> = ({
       }
     },
     onSwipedRight: () => {
+      // Restaura translateX para 0 imediatamente antes de abrir o modal de confirmação
       setIsSwiping(false);
       setOffsetX(0);
       if (isAbsent && !isCheckingIn) {
-        void onSwipeCheckin(dog.id);
+        onSwipeCheckin(dog);
       }
     },
     onSwipedLeft: () => {
@@ -163,20 +170,30 @@ const SwipeableDogCard: React.FC<SwipeableDogCardProps> = ({
         }`}
       >
         <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <h4 className="text-xl font-black tracking-tight text-[#142e53] dark:text-white truncate">
-              {dog.nome}
-            </h4>
-
-            {alerts.length > 0 && (
-              <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                {alerts.map((alertType) => (
-                  <span key={alertType} className={ALERT_BADGE_CONFIG[alertType].className}>
-                    {ALERT_BADGE_CONFIG[alertType].label}
-                  </span>
-                ))}
+          <div className="flex items-center gap-3 min-w-0">
+            <DogAvatar nome={dog.nome} foto={dog.foto_base64} size="md" />
+            <div className="min-w-0">
+              <div className="flex items-center gap-2 min-w-0">
+                <h4 className="text-xl font-black tracking-tight text-[#142e53] dark:text-white truncate">
+                  {dog.nome}
+                </h4>
               </div>
-            )}
+              {dog.raca && (
+                <p className="text-xs font-semibold text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                  {dog.raca}
+                </p>
+              )}
+
+              {alerts.length > 0 && (
+                <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                  {alerts.map((alertType) => (
+                    <span key={alertType} className={ALERT_BADGE_CONFIG[alertType].className}>
+                      {ALERT_BADGE_CONFIG[alertType].label}
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
 
           <div
@@ -246,7 +263,8 @@ interface DailyPanelProps {
   selectedDate: string;
   isToday: boolean;
   isLoading: boolean;
-  onCheckinClick: (dogId: string) => Promise<void>;
+  confirmingCheckInDogId?: string | null;
+  onCheckinClick: (dog: Dog) => void;
   onCheckoutClick: (dog: Dog, checkin: Checkin) => void;
   onEditNotesClick?: (dog: Dog, checkin: Checkin) => void;
   onNewDogClick: () => void;
@@ -260,6 +278,7 @@ export const DailyPanel: React.FC<DailyPanelProps> = ({
   selectedDate,
   isToday,
   isLoading,
+  confirmingCheckInDogId = null,
   onCheckinClick,
   onCheckoutClick,
   onNewDogClick,
@@ -267,7 +286,6 @@ export const DailyPanel: React.FC<DailyPanelProps> = ({
 }) => {
   const [searchTerm, setSearchTerm] = useState('');
   const [activeTab, setActiveTab] = useState<FilterTab>('todos');
-  const [checkingInId, setCheckingInId] = useState<string | null>(null);
 
   const checkinByDogId = useMemo(() => {
     const map = new Map<string, Checkin>();
@@ -325,29 +343,23 @@ export const DailyPanel: React.FC<DailyPanelProps> = ({
   }, [dogsWithStatus]);
 
   const filteredItems = useMemo(() => {
-    const term = searchTerm.trim().toLowerCase();
+    const normalizedTerm = normalizeSearchText(searchTerm);
 
     return dogsWithStatus.filter((item) => {
       if (activeTab === 'no_espaco' && item.status !== 'no_espaco') return false;
       if (activeTab === 'concluidos' && item.status !== 'concluido') return false;
       if (activeTab === 'ausentes' && item.status !== 'ausente') return false;
 
-      if (term) {
-        return item.dog.nome.toLowerCase().includes(term);
+      if (normalizedTerm) {
+        const nameMatch = normalizeSearchText(item.dog.nome).includes(normalizedTerm);
+        const tutorMatch = normalizeSearchText(item.dog.tutor_nome).includes(normalizedTerm);
+        const racaMatch = normalizeSearchText(item.dog.raca).includes(normalizedTerm);
+        return nameMatch || tutorMatch || racaMatch;
       }
 
       return true;
     });
   }, [dogsWithStatus, activeTab, searchTerm]);
-
-  const handleFastCheckin = async (dogId: string) => {
-    setCheckingInId(dogId);
-    try {
-      await onCheckinClick(dogId);
-    } finally {
-      setCheckingInId(null);
-    }
-  };
 
   return (
     <div className="space-y-4">
@@ -427,7 +439,7 @@ export const DailyPanel: React.FC<DailyPanelProps> = ({
             type="text"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            placeholder="Buscar cão pelo nome..."
+            placeholder="Buscar por nome, raça ou tutor..."
             className="w-full pl-10 pr-9 py-3 rounded-2xl bg-white dark:bg-[#0d1c31] border-2 border-slate-300 dark:border-[#1e3a63] text-sm font-bold text-slate-900 dark:text-white placeholder-slate-500 dark:placeholder-slate-300 focus:outline-none focus:border-[#142e53] dark:focus:border-[#fffe42] transition"
           />
           {searchTerm && (
@@ -557,8 +569,8 @@ export const DailyPanel: React.FC<DailyPanelProps> = ({
               status={status}
               duration={duration}
               alerts={alerts}
-              isCheckingIn={checkingInId === dog.id}
-              onSwipeCheckin={handleFastCheckin}
+              isCheckingIn={confirmingCheckInDogId === dog.id}
+              onSwipeCheckin={onCheckinClick}
               onSwipeCheckout={onCheckoutClick}
             />
           ))}

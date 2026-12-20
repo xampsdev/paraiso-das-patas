@@ -25,6 +25,7 @@ import { AttendanceChart7Days } from './AttendanceChart7Days';
 import { HeatmapAnalytics } from './HeatmapAnalytics';
 import { ReportExportModal } from './ReportExportModal';
 import { ConfirmModal } from './ConfirmModal';
+import { DogAvatar } from './DogAvatar';
 
 interface HistoryViewProps {
   isOpen: boolean;
@@ -259,9 +260,7 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex items-center gap-2.5 min-w-0">
-                      <div className="w-9 h-9 rounded-xl bg-[#142e53] text-[#fffe42] flex items-center justify-center font-black text-sm flex-shrink-0">
-                        {dogName.substring(0, 1)}
-                      </div>
+                      <DogAvatar nome={dogName} foto={dog?.foto_base64} size="sm" />
                       <div className="min-w-0">
                         <h4 className="font-extrabold text-sm text-slate-900 dark:text-white flex items-center gap-2 truncate">
                           <span className="truncate">{dogName}</span>

@@ -17,6 +17,7 @@ import {
   calculateDuration,
   parseLocalDateString,
 } from '../lib/dataService';
+import { DogAvatar } from './DogAvatar';
 
 interface TutorPortalViewProps {
   dogId?: string;
@@ -24,6 +25,7 @@ interface TutorPortalViewProps {
 
 interface PublicTutorStatus {
   dogName: string;
+  dogPhotoBase64?: string;
   inSpace: boolean;
   data: string;
   horaEntrada: string;
@@ -98,7 +100,7 @@ export const TutorPortalView: React.FC<TutorPortalViewProps> = ({ dogId }) => {
           await Promise.all([
             supabase
               .from('dogs')
-              .select('id, nome')
+              .select('id, nome, foto_base64')
               .eq('id', resolvedDogId)
               .maybeSingle(),
             supabase
@@ -118,6 +120,7 @@ export const TutorPortalView: React.FC<TutorPortalViewProps> = ({ dogId }) => {
 
         setStatusData({
           dogName: dogRow.nome,
+          dogPhotoBase64: sanitizeImageDataUrl(dogRow.foto_base64),
           inSpace: checkinRow.hora_saida === null,
           data: checkinRow.data,
           horaEntrada: checkinRow.hora_entrada,
@@ -132,7 +135,9 @@ export const TutorPortalView: React.FC<TutorPortalViewProps> = ({ dogId }) => {
       if (typeof window !== 'undefined') {
         const rawDogs = localStorage.getItem(LOCAL_STORAGE_DOGS);
         const rawCheckins = localStorage.getItem(LOCAL_STORAGE_CHECKINS);
-        const parsedDogs: Array<{ id: string; nome: string }> = rawDogs ? JSON.parse(rawDogs) : [];
+        const parsedDogs: Array<{ id: string; nome: string; foto_base64?: string | null }> = rawDogs
+          ? JSON.parse(rawDogs)
+          : [];
         const parsedCheckins: Array<{
           dog_id: string;
           data: string;
@@ -154,6 +159,7 @@ export const TutorPortalView: React.FC<TutorPortalViewProps> = ({ dogId }) => {
 
         setStatusData({
           dogName: dogMatch.nome,
+          dogPhotoBase64: sanitizeImageDataUrl(dogMatch.foto_base64),
           inSpace: checkinMatch.hora_saida === null,
           data: checkinMatch.data,
           horaEntrada: checkinMatch.hora_entrada,
@@ -256,13 +262,16 @@ export const TutorPortalView: React.FC<TutorPortalViewProps> = ({ dogId }) => {
             {/* Cartão de Identidade e Status */}
             <section className="bg-[#0d1c31] border border-slate-700 rounded-3xl p-5 shadow-xl space-y-4">
               <div className="flex items-start justify-between gap-3">
-                <div>
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                    Pet em acompanhamento
-                  </span>
-                  <h2 className="text-2xl font-black tracking-tight text-white mt-0.5">
-                    {statusData.dogName}
-                  </h2>
+                <div className="flex items-center gap-3 min-w-0">
+                  <DogAvatar nome={statusData.dogName} foto={statusData.dogPhotoBase64} size="md" />
+                  <div className="min-w-0">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                      Pet em acompanhamento
+                    </span>
+                    <h2 className="text-2xl font-black tracking-tight text-white mt-0.5 truncate">
+                      {statusData.dogName}
+                    </h2>
+                  </div>
                 </div>
 
                 {statusData.inSpace ? (

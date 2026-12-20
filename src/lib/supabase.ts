@@ -206,12 +206,18 @@ export const SUPABASE_SQL_SCHEMA = `-- Cole este script no SQL Editor do seu pro
 CREATE TABLE IF NOT EXISTS public.dogs (
   id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
   nome TEXT NOT NULL,
+  raca TEXT,
   tutor_nome TEXT NOT NULL,
   telefone TEXT NOT NULL,
   observacoes TEXT,
   ativo BOOLEAN NOT NULL DEFAULT true,
+  foto_base64 TEXT,
   created_at TIMESTAMPTZ DEFAULT NOW()
 );
+
+-- Caso a tabela dogs já exista, garante as colunas raca e foto_base64
+ALTER TABLE public.dogs ADD COLUMN IF NOT EXISTS raca TEXT;
+ALTER TABLE public.dogs ADD COLUMN IF NOT EXISTS foto_base64 TEXT;
 
 -- 2. Criação da tabela "checkins"
 CREATE TABLE IF NOT EXISTS public.checkins (

@@ -31,6 +31,8 @@ import { ConfigView } from './components/ConfigView';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { ReportExportModal } from './components/ReportExportModal';
 import { TutorPortalView, extractStatusDogIdFromPath } from './components/TutorPortalView';
+import { ConfirmModal } from './components/ConfirmModal';
+import { DogAvatar } from './components/DogAvatar';
 import { Check } from 'lucide-react';
 
 export default function App() {
@@ -57,6 +59,8 @@ function AdminPanelApp() {
   const [isDogModalOpen, setIsDogModalOpen] = useState(false);
   const [isDailyExportModalOpen, setIsDailyExportModalOpen] = useState(false);
   const [editingDog, setEditingDog] = useState<Dog | null>(null);
+  const [pendingCheckInDog, setPendingCheckInDog] = useState<Dog | null>(null);
+  const [isConfirmingCheckIn, setIsConfirmingCheckIn] = useState(false);
   const [checkoutData, setCheckoutData] = useState<{ dog: Dog; checkin: Checkin } | null>(null);
   const [notesData, setNotesData] = useState<{ dog: Dog; checkin: Checkin } | null>(null);
 
@@ -144,20 +148,30 @@ function AdminPanelApp() {
     }
   };
 
-  // 1-Toque: Check-in
-  const handleFastCheckin = async (dogId: string) => {
-    const dog = dogs.find((d) => d.id === dogId);
+  // Execução real do Check-in após confirmação explícita no modal
+  const handleCheckIn = async (dog: Dog) => {
     const nowTime = getCurrentTimeString().substring(0, 5);
     try {
-      const newChk = await createCheckin(dogId);
-      setTodayCheckins((prev) => [newChk, ...prev.filter((c) => c.dog_id !== dogId)]);
+      const newChk = await createCheckin(dog.id);
+      setTodayCheckins((prev) => [newChk, ...prev.filter((c) => c.dog_id !== dog.id)]);
       if (selectedDate === getTodayDateString()) {
-        setHistoryCheckins((prev) => [newChk, ...prev.filter((c) => c.dog_id !== dogId)]);
+        setHistoryCheckins((prev) => [newChk, ...prev.filter((c) => c.dog_id !== dog.id)]);
       }
-      showToast(`🐾 ${dog?.nome || 'Cão'}: Entrada confirmada às ${nowTime}!`);
+      showToast(`🐾 ${dog.nome}: Entrada confirmada às ${nowTime}!`);
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Falha no check-in';
       showToast(`Erro: ${msg}`);
+    }
+  };
+
+  const handleConfirmCheckIn = async () => {
+    if (!pendingCheckInDog || isConfirmingCheckIn) return;
+    setIsConfirmingCheckIn(true);
+    try {
+      await handleCheckIn(pendingCheckInDog);
+    } finally {
+      setIsConfirmingCheckIn(false);
+      setPendingCheckInDog(null);
     }
   };
 
@@ -242,7 +256,8 @@ function AdminPanelApp() {
           selectedDate={selectedDate}
           isToday={selectedDate === getTodayDateString()}
           isLoading={isLoading}
-          onCheckinClick={handleFastCheckin}
+          confirmingCheckInDogId={isConfirmingCheckIn ? pendingCheckInDog?.id ?? null : null}
+          onCheckinClick={(dog) => setPendingCheckInDog(dog)}
           onCheckoutClick={(dog, checkin) => setCheckoutData({ dog, checkin })}
           onEditNotesClick={(dog, checkin) => setNotesData({ dog, checkin })}
           onNewDogClick={() => {
@@ -361,6 +376,43 @@ function AdminPanelApp() {
         selectedDate={getTodayDateString()}
         checkins={todayCheckins}
         dogs={dogs}
+      />
+
+      {/* Modal de Confirmação de Check-in (Swipe-to-Action) */}
+      <ConfirmModal
+        isOpen={Boolean(pendingCheckInDog)}
+        title="Confirmar check-in?"
+        icon={
+          pendingCheckInDog ? (
+            <DogAvatar
+              nome={pendingCheckInDog.nome}
+              foto={pendingCheckInDog.foto_base64}
+              size="md"
+            />
+          ) : undefined
+        }
+        description={
+          pendingCheckInDog ? (
+            <>
+              <span>
+                Registrar a entrada de{' '}
+                <strong className="text-slate-900 dark:text-white">{pendingCheckInDog.nome}</strong>{' '}
+                agora?
+              </span>
+              <span className="block mt-1 text-xs text-slate-500 dark:text-slate-400">
+                Tutor(a): <strong className="text-slate-700 dark:text-slate-200">{pendingCheckInDog.tutor_nome}</strong>
+              </span>
+            </>
+          ) : null
+        }
+        confirmLabel="SIM"
+        cancelLabel="NÃO"
+        variant="success"
+        isLoading={isConfirmingCheckIn}
+        onConfirm={handleConfirmCheckIn}
+        onCancel={() => {
+          if (!isConfirmingCheckIn) setPendingCheckInDog(null);
+        }}
       />
     </div>
   );

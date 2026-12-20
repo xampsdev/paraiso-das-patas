@@ -7,6 +7,7 @@ import {
   calculateDuration,
   parseTimeToMinutes,
 } from '../lib/dataService';
+import { DogAvatar } from './DogAvatar';
 
 interface CheckoutModalProps {
   isOpen: boolean;
@@ -195,9 +196,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
           </div>
 
           <div className="flex items-center gap-3 mt-1">
-            <div className="w-12 h-12 rounded-2xl bg-[#fffe42] text-[#07101d] flex items-center justify-center font-black text-2xl">
-              🐾
-            </div>
+            <DogAvatar nome={dog.nome} foto={dog.foto_base64} size="md" />
             <div>
               <h3 id="checkout-modal-title" className="text-xl font-black tracking-tight text-white">
                 {dog.nome}

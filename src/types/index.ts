@@ -18,6 +18,8 @@ export interface Checkin {
   hora_saida: string | null; // Formato HH:mm:ss ou HH:mm ou null
   observacao_dia: string | null;
   foto_base64?: string;
+  is_hotel?: boolean;
+  foto_pertences_base64?: string | null;
   created_at?: string;
   dog?: Dog; // Relação opcional
 }

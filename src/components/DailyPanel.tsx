@@ -12,6 +12,7 @@ import {
   ChevronRight,
   ChevronLeft,
   CheckCircle2,
+  Backpack,
 } from 'lucide-react';
 import { Dog, Checkin, AttendanceStatus, FilterTab } from '../types';
 import {
@@ -21,6 +22,7 @@ import {
   normalizeSearchText,
 } from '../lib/dataService';
 import { DogAvatar } from './DogAvatar';
+import { PhotoViewerModal } from './PhotoViewerModal';
 
 const ALERT_BADGE_CONFIG: Record<DogAlertType, { label: string; className: string }> = {
   MEDICACAO: {
@@ -64,6 +66,7 @@ interface SwipeableDogCardProps {
   isCheckingIn: boolean;
   onSwipeCheckin: (dog: Dog) => void;
   onSwipeCheckout: (dog: Dog, checkin: Checkin) => void;
+  onViewBelongings: (dog: Dog, checkin: Checkin) => void;
 }
 
 const SwipeableDogCard: React.FC<SwipeableDogCardProps> = ({
@@ -75,6 +78,7 @@ const SwipeableDogCard: React.FC<SwipeableDogCardProps> = ({
   isCheckingIn,
   onSwipeCheckin,
   onSwipeCheckout,
+  onViewBelongings,
 }) => {
   const [offsetX, setOffsetX] = useState(0);
   const [isSwiping, setIsSwiping] = useState(false);
@@ -173,10 +177,15 @@ const SwipeableDogCard: React.FC<SwipeableDogCardProps> = ({
           <div className="flex items-center gap-3 min-w-0">
             <DogAvatar nome={dog.nome} foto={dog.foto_base64} size="md" />
             <div className="min-w-0">
-              <div className="flex items-center gap-2 min-w-0">
+              <div className="flex items-center gap-2 min-w-0 flex-wrap">
                 <h4 className="text-xl font-black tracking-tight text-[#142e53] dark:text-white truncate">
                   {dog.nome}
                 </h4>
+                {checkin?.is_hotel === true && (
+                  <span className="bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300 font-bold text-xs px-2 py-0.5 rounded-full flex-shrink-0">
+                    HOTEL
+                  </span>
+                )}
               </div>
               {dog.raca && (
                 <p className="text-xs font-semibold text-slate-500 dark:text-slate-400 truncate mt-0.5">
@@ -210,8 +219,8 @@ const SwipeableDogCard: React.FC<SwipeableDogCardProps> = ({
           </div>
         </div>
 
-        {/* Indicador gestual discreto substituindo os botões estáticos */}
-        <div className="mt-3 pt-2.5 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between text-[11px] font-extrabold uppercase tracking-wider">
+        {/* Indicador gestual discreto e atalho de pertences (Hotel) */}
+        <div className="mt-3 pt-2.5 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2 text-[11px] font-extrabold uppercase tracking-wider">
           {isAbsent && (
             <span className="flex items-center gap-1 text-emerald-600 dark:text-emerald-400">
               <span>{isCheckingIn ? 'Registrando entrada...' : 'Deslize para direita: Entrada'}</span>
@@ -220,18 +229,54 @@ const SwipeableDogCard: React.FC<SwipeableDogCardProps> = ({
           )}
 
           {isInside && (
-            <span className="flex items-center gap-1 text-red-600 dark:text-red-400 ml-auto">
-              <ChevronLeft className="w-4 h-4 stroke-[3]" />
-              <span>Deslize para esquerda: Saída</span>
-            </span>
+            <>
+              {checkin?.foto_pertences_base64 ? (
+                <button
+                  type="button"
+                  onMouseDown={(e) => e.stopPropagation()}
+                  onTouchStart={(e) => e.stopPropagation()}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onViewBelongings(dog, checkin);
+                  }}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-amber-100 text-amber-900 dark:bg-amber-900/40 dark:text-amber-300 border border-amber-300 dark:border-amber-700/60 font-bold text-xs normal-case tracking-normal hover:bg-amber-200 dark:hover:bg-amber-900/60 transition active:scale-95"
+                >
+                  <Backpack className="w-3.5 h-3.5" />
+                  <span>Ver pertences</span>
+                </button>
+              ) : (
+                <span />
+              )}
+              <span className="flex items-center gap-1 text-red-600 dark:text-red-400 ml-auto">
+                <ChevronLeft className="w-4 h-4 stroke-[3]" />
+                <span>Deslize para esquerda: Saída</span>
+              </span>
+            </>
           )}
 
           {isFinished && checkin && (
             <div className="w-full">
-              <span className="flex items-center gap-1.5 text-slate-600 dark:text-slate-300">
-                <CheckCircle2 className="w-4 h-4 text-emerald-500" />
-                <span>Saída concluída</span>
-              </span>
+              <div className="flex items-center justify-between gap-2">
+                <span className="flex items-center gap-1.5 text-slate-600 dark:text-slate-300">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-500" />
+                  <span>Saída concluída</span>
+                </span>
+                {checkin.foto_pertences_base64 && (
+                  <button
+                    type="button"
+                    onMouseDown={(e) => e.stopPropagation()}
+                    onTouchStart={(e) => e.stopPropagation()}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onViewBelongings(dog, checkin);
+                    }}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-amber-100 text-amber-900 dark:bg-amber-900/40 dark:text-amber-300 border border-amber-300 dark:border-amber-700/60 font-bold text-xs normal-case tracking-normal hover:bg-amber-200 dark:hover:bg-amber-900/60 transition active:scale-95"
+                  >
+                    <Backpack className="w-3.5 h-3.5" />
+                    <span>Ver pertences</span>
+                  </button>
+                )}
+              </div>
               <a
                 href={generateWhatsAppLink(dog, checkin, duration || '')}
                 target="_blank"
@@ -286,6 +331,11 @@ export const DailyPanel: React.FC<DailyPanelProps> = ({
 }) => {
   const [searchTerm, setSearchTerm] = useState('');
   const [activeTab, setActiveTab] = useState<FilterTab>('todos');
+  const [belongingsViewer, setBelongingsViewer] = useState<{
+    url: string;
+    title: string;
+    subtitle?: string;
+  } | null>(null);
 
   const checkinByDogId = useMemo(() => {
     const map = new Map<string, Checkin>();
@@ -572,10 +622,28 @@ export const DailyPanel: React.FC<DailyPanelProps> = ({
               isCheckingIn={confirmingCheckInDogId === dog.id}
               onSwipeCheckin={onCheckinClick}
               onSwipeCheckout={onCheckoutClick}
+              onViewBelongings={(targetDog, targetCheckin) => {
+                if (!targetCheckin.foto_pertences_base64) return;
+                setBelongingsViewer({
+                  url: targetCheckin.foto_pertences_base64,
+                  title: `Pertences — ${targetDog.nome}`,
+                  subtitle:
+                    targetCheckin.observacao_dia ||
+                    `Hospedagem (Hotel) • Tutor(a): ${targetDog.tutor_nome}`,
+                });
+              }}
             />
           ))}
         </div>
       )}
+
+      <PhotoViewerModal
+        isOpen={Boolean(belongingsViewer)}
+        imageUrl={belongingsViewer?.url}
+        title={belongingsViewer?.title}
+        subtitle={belongingsViewer?.subtitle}
+        onClose={() => setBelongingsViewer(null)}
+      />
     </div>
   );
 };

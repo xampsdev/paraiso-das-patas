@@ -2,6 +2,7 @@ import React, { useState, useMemo } from 'react';
 import { Plus, Search, Edit3, Phone, MessageCircle, AlertCircle, User, Dog as DogIcon, X } from 'lucide-react';
 import { Dog } from '../types';
 import { DogAvatar } from './DogAvatar';
+import { PhotoViewerModal } from './PhotoViewerModal';
 import { normalizeSearchText } from '../lib/dataService';
 
 interface DogDirectoryProps {
@@ -22,6 +23,7 @@ export const DogDirectory: React.FC<DogDirectoryProps> = ({
   const [searchTerm, setSearchTerm] = useState('');
   const [filterStatus, setFilterStatus] = useState<'todos' | 'ativos' | 'inativos'>('ativos');
   const [selectedRaca, setSelectedRaca] = useState<string>('todas');
+  const [viewerDog, setViewerDog] = useState<Dog | null>(null);
 
   const availableRacas = useMemo(() => {
     const unique = new Map<string, string>();
@@ -219,7 +221,18 @@ export const DogDirectory: React.FC<DogDirectoryProps> = ({
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex items-center gap-2.5 min-w-0">
-                    <DogAvatar nome={dog.nome} foto={dog.foto_base64} size="md" />
+                    {dog.foto_base64 ? (
+                      <button
+                        type="button"
+                        onClick={() => setViewerDog(dog)}
+                        aria-label={`Ampliar foto de ${dog.nome}`}
+                        className="rounded-full focus:outline-none focus:ring-2 focus:ring-[#142e53] dark:focus:ring-[#fffe42] active:scale-95 transition flex-shrink-0"
+                      >
+                        <DogAvatar nome={dog.nome} foto={dog.foto_base64} size="md" />
+                      </button>
+                    ) : (
+                      <DogAvatar nome={dog.nome} foto={dog.foto_base64} size="md" />
+                    )}
                     <div className="min-w-0">
                       <h4 className="font-black text-base text-slate-900 dark:text-white flex items-center gap-1.5 truncate">
                         <span className="truncate">{dog.nome}</span>
@@ -277,6 +290,14 @@ export const DogDirectory: React.FC<DogDirectoryProps> = ({
           </div>
         )}
       </div>
+
+      <PhotoViewerModal
+        isOpen={Boolean(viewerDog?.foto_base64)}
+        imageUrl={viewerDog?.foto_base64}
+        title={viewerDog?.nome}
+        subtitle={viewerDog?.raca || viewerDog?.tutor_nome}
+        onClose={() => setViewerDog(null)}
+      />
     </div>
   );
 };

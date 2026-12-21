@@ -1,5 +1,16 @@
 import React, { useState, useRef } from 'react';
-import { LogOut, Clock, X, Check, Sparkles, AlertCircle, Camera, Trash2 } from 'lucide-react';
+import {
+  LogOut,
+  Clock,
+  X,
+  Check,
+  Sparkles,
+  AlertCircle,
+  Camera,
+  Trash2,
+  Backpack,
+  ZoomIn,
+} from 'lucide-react';
 import { Dog, Checkin } from '../types';
 import {
   getCurrentTimeString,
@@ -8,6 +19,7 @@ import {
   parseTimeToMinutes,
 } from '../lib/dataService';
 import { DogAvatar } from './DogAvatar';
+import { PhotoViewerModal } from './PhotoViewerModal';
 
 interface CheckoutModalProps {
   isOpen: boolean;
@@ -40,27 +52,34 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
 }) => {
   const [horaSaida, setHoraSaida] = useState(() => getCurrentTimeString().substring(0, 5));
   const [selectedTags, setSelectedTags] = useState<Set<string>>(() => new Set());
+  const [customNotes, setCustomNotes] = useState<string>('');
   const [photoData, setPhotoData] = useState<string | undefined>(undefined);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [timeError, setTimeError] = useState<string | null>(null);
+  const [viewerPhoto, setViewerPhoto] = useState<{ url: string; title: string; subtitle?: string } | null>(null);
   const cameraInputRef = useRef<HTMLInputElement | null>(null);
 
   React.useEffect(() => {
     if (checkin) {
-      // Reconstrói seleção inicial a partir de observacao_dia persistida
+      // Reconstrói seleção de tags e preserva notas personalizadas (ex: pertences de Hotel)
       const initialTags = new Set<string>();
+      const preservedParts: string[] = [];
       if (checkin.observacao_dia) {
         const savedParts = checkin.observacao_dia
           .split(',')
           .map((item) => item.trim())
           .filter(Boolean);
-        QUICK_TAGS.forEach((tag) => {
-          if (savedParts.includes(tag) || checkin.observacao_dia?.includes(tag)) {
-            initialTags.add(tag);
+        const quickTagSet = new Set<string>(QUICK_TAGS);
+        savedParts.forEach((part) => {
+          if (quickTagSet.has(part)) {
+            initialTags.add(part);
+          } else {
+            preservedParts.push(part);
           }
         });
       }
       setSelectedTags(initialTags);
+      setCustomNotes(preservedParts.join(', '));
       setPhotoData(checkin.foto_base64);
       setHoraSaida(
         checkin.hora_saida
@@ -68,6 +87,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
           : getCurrentTimeString().substring(0, 5)
       );
       setTimeError(null);
+      setViewerPhoto(null);
     }
   }, [checkin, isOpen]);
 
@@ -135,7 +155,12 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
       return;
     }
 
-    const observacao_dia = QUICK_TAGS.filter((tag) => selectedTags.has(tag)).join(', ');
+    const selectedList = QUICK_TAGS.filter((tag) => selectedTags.has(tag));
+    const observacaoParts = [
+      ...(customNotes.trim() ? [customNotes.trim()] : []),
+      ...selectedList,
+    ];
+    const observacao_dia = observacaoParts.join(', ');
 
     setTimeError(null);
     setIsSubmitting(true);
@@ -166,43 +191,65 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-md bg-[#0d1c31] border-t border-slate-700 sm:border rounded-t-3xl sm:rounded-3xl p-5 mb-0 sm:mb-auto overflow-y-auto max-h-[90vh] shadow-2xl text-white"
+        className="w-full max-w-md bg-white dark:bg-[#0d1c31] border-t border-slate-200 dark:border-slate-700 sm:border rounded-t-3xl sm:rounded-3xl p-5 mb-0 sm:mb-auto overflow-y-auto max-h-[90vh] shadow-2xl text-slate-900 dark:text-white"
       >
         {/* Handle visual mobile-native */}
         <div
           aria-hidden="true"
-          className="w-12 h-1.5 rounded-full bg-slate-600 mx-auto mb-4"
+          className="w-12 h-1.5 rounded-full bg-slate-300 dark:bg-slate-600 mx-auto mb-4"
         />
 
         {/* Header */}
-        <div className="pb-4 mb-4 border-b border-slate-700">
+        <div className="pb-4 mb-4 border-b border-slate-200 dark:border-slate-700">
           <div className="flex justify-between items-center mb-3">
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 flex-wrap">
               <div className="w-8 h-8 rounded-xl bg-[#fffe42] text-[#07101d] flex items-center justify-center font-black">
                 <LogOut className="w-4 h-4 stroke-[2.5]" />
               </div>
-              <span className="text-xs uppercase tracking-wider font-extrabold text-[#fffe42]">
+              <span className="text-xs uppercase tracking-wider font-extrabold text-[#142e53] dark:text-[#fffe42]">
                 Confirmação de Check-out
               </span>
+              {checkin.is_hotel === true && (
+                <span className="bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300 font-bold text-xs px-2 py-0.5 rounded-full">
+                  Hospedagem (Hotel)
+                </span>
+              )}
             </div>
             <button
               type="button"
               onClick={onClose}
               aria-label="Fechar check-out"
-              className="p-2 rounded-full text-slate-300 hover:text-white bg-[#07101d] border border-slate-700 transition"
+              className="p-2 rounded-full text-slate-500 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white bg-slate-100 dark:bg-[#07101d] border border-slate-200 dark:border-slate-700 transition"
             >
               <X className="w-5 h-5" />
             </button>
           </div>
 
           <div className="flex items-center gap-3 mt-1">
-            <DogAvatar nome={dog.nome} foto={dog.foto_base64} size="md" />
+            {dog.foto_base64 ? (
+              <button
+                type="button"
+                onClick={() =>
+                  setViewerPhoto({
+                    url: dog.foto_base64!,
+                    title: dog.nome,
+                    subtitle: dog.raca || `Tutor(a): ${dog.tutor_nome}`,
+                  })
+                }
+                aria-label={`Ampliar foto de ${dog.nome}`}
+                className="rounded-full focus:outline-none focus:ring-2 focus:ring-[#142e53] dark:focus:ring-[#fffe42] active:scale-95 transition flex-shrink-0"
+              >
+                <DogAvatar nome={dog.nome} foto={dog.foto_base64} size="md" />
+              </button>
+            ) : (
+              <DogAvatar nome={dog.nome} foto={dog.foto_base64} size="md" />
+            )}
             <div>
-              <h3 id="checkout-modal-title" className="text-xl font-black tracking-tight text-white">
+              <h3 id="checkout-modal-title" className="text-xl font-black tracking-tight text-slate-900 dark:text-white">
                 {dog.nome}
               </h3>
-              <p className="text-xs text-slate-300">
-                Tutor(a): <span className="font-bold text-white">{dog.tutor_nome}</span>
+              <p className="text-xs text-slate-500 dark:text-slate-300">
+                Tutor(a): <span className="font-bold text-slate-900 dark:text-white">{dog.tutor_nome}</span>
               </p>
             </div>
           </div>
@@ -210,20 +257,85 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
 
         {/* Body */}
         <div className="space-y-4">
+          {/* Conferência de Pertences (Hospedagem / Hotel) */}
+          {checkin.is_hotel === true && (
+            <div className="p-3.5 rounded-2xl bg-amber-50 dark:bg-amber-950/30 border border-amber-300 dark:border-amber-700/60 space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <div className="w-7 h-7 rounded-lg bg-amber-100 dark:bg-amber-900/50 text-amber-800 dark:text-amber-300 flex items-center justify-center flex-shrink-0">
+                    <Backpack className="w-4 h-4 stroke-[2.5]" />
+                  </div>
+                  <span className="text-xs font-black text-amber-900 dark:text-amber-300 uppercase tracking-wider">
+                    Hospedagem (Hotel) — Conferir Pertences
+                  </span>
+                </div>
+              </div>
+
+              <div className="flex items-start gap-3">
+                {checkin.foto_pertences_base64 && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setViewerPhoto({
+                        url: checkin.foto_pertences_base64!,
+                        title: `Pertences — ${dog.nome}`,
+                        subtitle:
+                          customNotes ||
+                          checkin.observacao_dia ||
+                          'Conferência de saída (Hotel)',
+                      })
+                    }
+                    aria-label={`Ampliar foto dos pertences de ${dog.nome}`}
+                    className="relative rounded-xl overflow-hidden border-2 border-amber-400 dark:border-amber-500 flex-shrink-0 active:scale-95 transition focus:outline-none focus:ring-2 focus:ring-amber-500"
+                  >
+                    <img
+                      src={checkin.foto_pertences_base64}
+                      alt={`Pertences de ${dog.nome}`}
+                      className="w-20 h-20 object-cover"
+                    />
+                    <span className="absolute bottom-1 right-1 w-6 h-6 rounded-full bg-black/75 text-white flex items-center justify-center">
+                      <ZoomIn className="w-3.5 h-3.5" />
+                    </span>
+                  </button>
+                )}
+
+                <div className="min-w-0 flex-1 space-y-1">
+                  {customNotes ? (
+                    <p className="text-xs font-bold text-slate-900 dark:text-white leading-snug">
+                      {customNotes}
+                    </p>
+                  ) : (
+                    <p className="text-xs font-medium text-slate-600 dark:text-slate-300">
+                      Confira bolsa, guia, potes e ração antes de liberar o pet.
+                    </p>
+                  )}
+                  {checkin.foto_pertences_base64 ? (
+                    <p className="text-[11px] font-bold text-amber-800 dark:text-amber-300">
+                      Toque na foto para ampliar com zoom.
+                    </p>
+                  ) : (
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                      Nenhuma foto de pertences anexada na entrada.
+                    </p>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
           {/* Time summary card */}
-          <div className="grid grid-cols-2 gap-3 p-3.5 bg-[#07101d] rounded-2xl border border-slate-700">
+          <div className="grid grid-cols-2 gap-3 p-3.5 bg-slate-50 dark:bg-[#07101d] rounded-2xl border border-slate-200 dark:border-slate-700">
             <div>
-              <span className="text-[11px] font-bold text-slate-300 uppercase tracking-wider">
+              <span className="text-[11px] font-bold text-slate-500 dark:text-slate-300 uppercase tracking-wider">
                 Entrada
               </span>
-              <p className="text-base font-extrabold text-[#fffe42] flex items-center gap-1 mt-0.5">
-                <Clock className="w-4 h-4 text-slate-300" />
+              <p className="text-base font-extrabold text-[#142e53] dark:text-[#fffe42] flex items-center gap-1 mt-0.5">
+                <Clock className="w-4 h-4 text-slate-500 dark:text-slate-300" />
                 {formatTimeShort(checkin.hora_entrada)}
               </p>
             </div>
 
             <div>
-              <label className="text-[11px] font-bold text-slate-300 uppercase tracking-wider block">
+              <label className="text-[11px] font-bold text-slate-500 dark:text-slate-300 uppercase tracking-wider block">
                 Saída (Agora)
               </label>
               <input
@@ -231,10 +343,10 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                 value={horaSaida}
                 aria-invalid={Boolean(activeError)}
                 onChange={(e) => handleExitTimeChange(e.target.value)}
-                className={`w-full text-base font-extrabold text-[#fffe42] bg-[#0d1c31] border-2 rounded-lg px-2 py-0.5 mt-0.5 focus:outline-none ${
+                className={`w-full text-base font-extrabold text-[#142e53] dark:text-[#fffe42] bg-white dark:bg-[#0d1c31] border-2 rounded-lg px-2 py-0.5 mt-0.5 focus:outline-none ${
                   activeError
                     ? 'border-red-400 focus:border-red-400'
-                    : 'border-slate-700 focus:border-[#fffe42]'
+                    : 'border-slate-300 dark:border-slate-700 focus:border-[#142e53] dark:focus:border-[#fffe42]'
                 }`}
               />
             </div>
@@ -242,17 +354,17 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
             {activeError && (
               <div
                 role="alert"
-                className="col-span-2 flex items-start gap-2 rounded-xl bg-red-950 border border-red-400 px-3 py-2 text-xs font-extrabold text-red-400"
+                className="col-span-2 flex items-start gap-2 rounded-xl bg-red-50 dark:bg-red-950 border border-red-400 px-3 py-2 text-xs font-extrabold text-red-700 dark:text-red-400"
               >
-                <AlertCircle className="w-4 h-4 flex-shrink-0 mt-0.5 text-red-400" />
+                <AlertCircle className="w-4 h-4 flex-shrink-0 mt-0.5 text-red-600 dark:text-red-400" />
                 <span>{activeError}</span>
               </div>
             )}
 
-            <div className="col-span-2 pt-2 border-t border-slate-700 flex items-center justify-between">
-              <span className="text-xs text-slate-200 font-bold">Tempo de permanência:</span>
+            <div className="col-span-2 pt-2 border-t border-slate-200 dark:border-slate-700 flex items-center justify-between">
+              <span className="text-xs text-slate-600 dark:text-slate-200 font-bold">Tempo de permanência:</span>
               {activeError ? (
-                <span className="px-2.5 py-1 rounded-full bg-red-950 border border-red-400 text-xs font-extrabold text-red-400">
+                <span className="px-2.5 py-1 rounded-full bg-red-50 dark:bg-red-950 border border-red-400 text-xs font-extrabold text-red-700 dark:text-red-400">
                   Horário inválido
                 </span>
               ) : (
@@ -264,7 +376,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
           </div>
 
           {/* Captura de Foto Nativa (Câmera) */}
-          <div className="p-3.5 bg-[#07101d] rounded-2xl border border-slate-700">
+          <div className="p-3.5 bg-slate-50 dark:bg-[#07101d] rounded-2xl border border-slate-200 dark:border-slate-700">
             <input
               ref={cameraInputRef}
               type="file"
@@ -277,15 +389,28 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
             <div className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-3 min-w-0">
                 {photoData && (
-                  <img
-                    src={photoData}
-                    alt={`Foto de saída de ${dog.nome}`}
-                    className="w-16 h-16 rounded-lg object-cover border border-slate-600 flex-shrink-0"
-                  />
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setViewerPhoto({
+                        url: photoData,
+                        title: `Foto de Check-out — ${dog.nome}`,
+                        subtitle: 'Toque duplo para alternar zoom (1x / 2,5x)',
+                      })
+                    }
+                    aria-label={`Ampliar foto de saída de ${dog.nome}`}
+                    className="rounded-lg overflow-hidden border border-slate-300 dark:border-slate-600 flex-shrink-0 active:scale-95 transition focus:outline-none focus:ring-2 focus:ring-[#142e53] dark:focus:ring-[#fffe42]"
+                  >
+                    <img
+                      src={photoData}
+                      alt={`Foto de saída de ${dog.nome}`}
+                      className="w-16 h-16 object-cover"
+                    />
+                  </button>
                 )}
                 <div className="min-w-0">
-                  <p className="text-xs font-extrabold text-white">Foto de Check-out</p>
-                  <p className="text-[11px] text-slate-400">
+                  <p className="text-xs font-extrabold text-slate-900 dark:text-white">Foto de Check-out</p>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
                     {photoData ? 'Foto anexada ao registro.' : 'Opcional — registre o momento.'}
                   </p>
                 </div>
@@ -297,7 +422,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                     type="button"
                     onClick={() => setPhotoData(undefined)}
                     aria-label="Remover foto"
-                    className="p-2.5 rounded-xl bg-red-950 border border-red-500 text-red-400 active:scale-95 transition"
+                    className="p-2.5 rounded-xl bg-red-50 dark:bg-red-950 border border-red-300 dark:border-red-500 text-red-700 dark:text-red-400 active:scale-95 transition"
                   >
                     <Trash2 className="w-4 h-4" />
                   </button>
@@ -305,7 +430,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                 <button
                   type="button"
                   onClick={triggerCameraInput}
-                  className="py-2.5 px-3.5 rounded-xl bg-[#fffe42] text-[#07101d] font-black text-xs flex items-center gap-1.5 active:scale-95 transition"
+                  className="py-2.5 px-3.5 rounded-xl bg-[#142e53] dark:bg-[#fffe42] text-white dark:text-[#07101d] font-black text-xs flex items-center gap-1.5 active:scale-95 transition"
                 >
                   <Camera className="w-4 h-4 stroke-[2.5]" />
                   <span>{photoData ? 'Refazer' : 'Tirar Foto'}</span>
@@ -317,12 +442,12 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
           {/* Matriz de Seleção Múltipla de Tags Rápidas */}
           <div>
             <div className="flex items-center justify-between mb-2">
-              <span className="text-xs font-extrabold text-white flex items-center gap-1.5">
-                <Sparkles className="w-3.5 h-3.5 text-[#fffe42]" />
+              <span className="text-xs font-extrabold text-slate-900 dark:text-white flex items-center gap-1.5">
+                <Sparkles className="w-3.5 h-3.5 text-[#142e53] dark:text-[#fffe42]" />
                 <span>Resumo do Dia (toque para selecionar)</span>
               </span>
               {selectedTags.size > 0 && (
-                <span className="text-[11px] font-black text-[#fffe42]">
+                <span className="text-[11px] font-black text-[#142e53] dark:text-[#fffe42]">
                   {selectedTags.size} selecionada{selectedTags.size > 1 ? 's' : ''}
                 </span>
               )}
@@ -339,8 +464,8 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                     onClick={() => toggleTag(tag)}
                     className={`flex-1 min-w-[120px] py-3 px-2 rounded-xl text-xs font-bold border-2 active:scale-95 transition-all flex items-center justify-center gap-1.5 text-center ${
                       isSelected
-                        ? 'bg-[#fffe42] text-[#07101d] border-[#fffe42]'
-                        : 'bg-[#07101d] text-white border-slate-700 hover:border-slate-500'
+                        ? 'bg-[#142e53] text-white border-[#142e53] dark:bg-[#fffe42] dark:text-[#07101d] dark:border-[#fffe42]'
+                        : 'bg-slate-50 dark:bg-[#07101d] text-slate-900 dark:text-white border-slate-200 dark:border-slate-700 hover:border-slate-400 dark:hover:border-slate-500'
                     }`}
                   >
                     {isSelected && <Check className="w-3.5 h-3.5 stroke-[3] flex-shrink-0" />}
@@ -357,7 +482,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
               type="button"
               onClick={onClose}
               disabled={isSubmitting}
-              className="w-1/3 py-3.5 rounded-2xl border-2 border-slate-700 bg-[#07101d] text-white font-bold text-sm hover:bg-slate-800 transition active:scale-95"
+              className="w-1/3 py-3.5 rounded-2xl border-2 border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-[#07101d] text-slate-900 dark:text-white font-bold text-sm hover:bg-slate-200 dark:hover:bg-slate-800 transition active:scale-95"
             >
               Cancelar
             </button>
@@ -373,6 +498,14 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
           </div>
         </div>
       </div>
+
+      <PhotoViewerModal
+        isOpen={Boolean(viewerPhoto)}
+        imageUrl={viewerPhoto?.url}
+        title={viewerPhoto?.title}
+        subtitle={viewerPhoto?.subtitle}
+        onClose={() => setViewerPhoto(null)}
+      />
     </div>
   );
 };

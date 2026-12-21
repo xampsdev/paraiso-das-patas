@@ -228,11 +228,15 @@ CREATE TABLE IF NOT EXISTS public.checkins (
   hora_saida TIME,
   observacao_dia TEXT,
   foto_base64 TEXT,
+  is_hotel BOOLEAN NOT NULL DEFAULT false,
+  foto_pertences_base64 TEXT,
   created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
--- Caso a tabela checkins já exista, garante a coluna foto_base64
+-- Caso a tabela checkins já exista, garante as colunas de foto e hotel/pertences
 ALTER TABLE public.checkins ADD COLUMN IF NOT EXISTS foto_base64 TEXT;
+ALTER TABLE public.checkins ADD COLUMN IF NOT EXISTS is_hotel BOOLEAN NOT NULL DEFAULT false;
+ALTER TABLE public.checkins ADD COLUMN IF NOT EXISTS foto_pertences_base64 TEXT;
 
 -- 3. Índices de performance
 CREATE INDEX IF NOT EXISTS idx_checkins_data ON public.checkins(data);

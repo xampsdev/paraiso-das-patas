@@ -10,6 +10,7 @@ import {
   Edit2,
   Download,
   X,
+  Backpack,
 } from 'lucide-react';
 import { Checkin, Dog } from '../types';
 import {
@@ -26,6 +27,7 @@ import { HeatmapAnalytics } from './HeatmapAnalytics';
 import { ReportExportModal } from './ReportExportModal';
 import { ConfirmModal } from './ConfirmModal';
 import { DogAvatar } from './DogAvatar';
+import { PhotoViewerModal } from './PhotoViewerModal';
 
 interface HistoryViewProps {
   isOpen: boolean;
@@ -56,6 +58,11 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
   const [isLoadingStats, setIsLoadingStats] = useState(false);
   const [pendingDelete, setPendingDelete] = useState<{ id: string; dogName: string } | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [belongingsViewer, setBelongingsViewer] = useState<{
+    url: string;
+    title: string;
+    subtitle?: string;
+  } | null>(null);
 
   const todayStr = getTodayDateString();
   const yesterdayStr = shiftLocalDateString(todayStr, -1);
@@ -262,8 +269,13 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
                     <div className="flex items-center gap-2.5 min-w-0">
                       <DogAvatar nome={dogName} foto={dog?.foto_base64} size="sm" />
                       <div className="min-w-0">
-                        <h4 className="font-extrabold text-sm text-slate-900 dark:text-white flex items-center gap-2 truncate">
+                        <h4 className="font-extrabold text-sm text-slate-900 dark:text-white flex items-center gap-1.5 flex-wrap">
                           <span className="truncate">{dogName}</span>
+                          {item.is_hotel === true && (
+                            <span className="bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300 font-bold text-xs px-2 py-0.5 rounded-full flex-shrink-0">
+                              HOTEL
+                            </span>
+                          )}
                           {isCompleted ? (
                             <span className="text-[10px] px-2 py-0.5 rounded-sm bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-white font-bold flex-shrink-0">
                               Concluído
@@ -301,26 +313,49 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
                     </div>
                   )}
 
-                  <div className="mt-3 pt-2.5 border-t border-slate-200 dark:border-slate-700 flex items-center justify-end gap-2 text-xs">
-                    {dog && (
+                  <div className="mt-3 pt-2.5 border-t border-slate-200 dark:border-slate-700 flex items-center justify-between gap-2 text-xs">
+                    {item.foto_pertences_base64 ? (
                       <button
                         type="button"
-                        onClick={() => onEditCheckin(dog, item)}
-                        className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[#142e53] dark:text-[#fffe42] bg-white dark:bg-[#0d1c31] border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 font-bold transition"
+                        onClick={() =>
+                          setBelongingsViewer({
+                            url: item.foto_pertences_base64!,
+                            title: `Pertences — ${dogName}`,
+                            subtitle:
+                              item.observacao_dia ||
+                              `Hospedagem (Hotel) • ${formatDateDisplay(selectedDate)}`,
+                          })
+                        }
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-amber-100 text-amber-900 dark:bg-amber-900/40 dark:text-amber-300 border border-amber-300 dark:border-amber-700/60 font-bold hover:bg-amber-200 dark:hover:bg-amber-900/60 transition"
                       >
-                        <Edit2 className="w-3 h-3" />
-                        <span>Editar Horário</span>
+                        <Backpack className="w-3.5 h-3.5" />
+                        <span>Ver pertences</span>
                       </button>
+                    ) : (
+                      <span />
                     )}
 
-                    <button
-                      type="button"
-                      onClick={() => setPendingDelete({ id: item.id, dogName })}
-                      className="p-1.5 rounded-lg bg-red-500 hover:bg-red-400 text-white transition"
-                      title="Excluir check-in"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
+                    <div className="flex items-center gap-2">
+                      {dog && (
+                        <button
+                          type="button"
+                          onClick={() => onEditCheckin(dog, item)}
+                          className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[#142e53] dark:text-[#fffe42] bg-white dark:bg-[#0d1c31] border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 font-bold transition"
+                        >
+                          <Edit2 className="w-3 h-3" />
+                          <span>Editar Horário</span>
+                        </button>
+                      )}
+
+                      <button
+                        type="button"
+                        onClick={() => setPendingDelete({ id: item.id, dogName })}
+                        className="p-1.5 rounded-lg bg-red-500 hover:bg-red-400 text-white transition"
+                        title="Excluir check-in"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
                   </div>
                 </div>
               );
@@ -358,6 +393,14 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
           }
         }}
         onCancel={() => setPendingDelete(null)}
+      />
+
+      <PhotoViewerModal
+        isOpen={Boolean(belongingsViewer)}
+        imageUrl={belongingsViewer?.url}
+        title={belongingsViewer?.title}
+        subtitle={belongingsViewer?.subtitle}
+        onClose={() => setBelongingsViewer(null)}
       />
     </div>
   );

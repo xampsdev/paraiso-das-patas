@@ -256,13 +256,48 @@ function getInitialCheckins(): Checkin[] {
   return checkins;
 }
 
+function isQuotaExceededError(err: unknown): boolean {
+  if (typeof DOMException !== 'undefined' && err instanceof DOMException) {
+    return (
+      err.name === 'QuotaExceededError' ||
+      err.name === 'NS_ERROR_DOM_QUOTA_REACHED' ||
+      err.code === 22 ||
+      err.code === 1014
+    );
+  }
+  if (err && typeof err === 'object' && 'name' in err) {
+    const name = String((err as { name: unknown }).name);
+    return name === 'QuotaExceededError' || name === 'NS_ERROR_DOM_QUOTA_REACHED';
+  }
+  return false;
+}
+
 // Local Storage helpers
+function saveLocalDogs(dogs: Dog[]) {
+  if (typeof window === 'undefined') return;
+  try {
+    localStorage.setItem(LOCAL_STORAGE_DOGS, JSON.stringify(dogs));
+  } catch (err) {
+    if (isQuotaExceededError(err)) {
+      // Proteção de cota: remove foto_base64 apenas do cache local mantendo dados íntegros no Supabase
+      try {
+        const lightweightDogs = dogs.map((dog) => ({ ...dog, foto_base64: null }));
+        localStorage.setItem(LOCAL_STORAGE_DOGS, JSON.stringify(lightweightDogs));
+      } catch (fallbackErr) {
+        console.warn('Cota do localStorage excedida mesmo sem fotos no cache de cães:', fallbackErr);
+      }
+      return;
+    }
+    console.warn('Falha ao gravar cães no localStorage:', err);
+  }
+}
+
 function getLocalDogs(): Dog[] {
   if (typeof window === 'undefined') return [];
   const raw = localStorage.getItem(LOCAL_STORAGE_DOGS);
   if (!raw) {
     const initial = getInitialDogs();
-    localStorage.setItem(LOCAL_STORAGE_DOGS, JSON.stringify(initial));
+    saveLocalDogs(initial);
     return initial;
   }
   try {
@@ -270,20 +305,46 @@ function getLocalDogs(): Dog[] {
     // Refaz seed caso o array salvo no localStorage esteja vazio ou inválido
     if (!Array.isArray(parsed) || parsed.length === 0) {
       const initial = getInitialDogs();
-      localStorage.setItem(LOCAL_STORAGE_DOGS, JSON.stringify(initial));
+      saveLocalDogs(initial);
       return initial;
     }
     return parsed as Dog[];
   } catch {
     const initial = getInitialDogs();
-    localStorage.setItem(LOCAL_STORAGE_DOGS, JSON.stringify(initial));
+    saveLocalDogs(initial);
     return initial;
   }
 }
 
-function saveLocalDogs(dogs: Dog[]) {
-  if (typeof window !== 'undefined') {
-    localStorage.setItem(LOCAL_STORAGE_DOGS, JSON.stringify(dogs));
+function saveLocalCheckins(checkins: Checkin[]) {
+  if (typeof window === 'undefined') return;
+  try {
+    localStorage.setItem(LOCAL_STORAGE_CHECKINS, JSON.stringify(checkins));
+  } catch (err) {
+    if (isQuotaExceededError(err)) {
+      // Fallback 1: remove foto_pertences_base64 apenas do cache local (mantém no Supabase)
+      try {
+        const withoutBelongingsPhoto = checkins.map((c) => ({
+          ...c,
+          foto_pertences_base64: null,
+        }));
+        localStorage.setItem(LOCAL_STORAGE_CHECKINS, JSON.stringify(withoutBelongingsPhoto));
+      } catch {
+        // Fallback 2: se ainda estourar cota, remove ambas as fotos do cache local
+        try {
+          const lightweightCheckins = checkins.map((c) => ({
+            ...c,
+            foto_base64: undefined,
+            foto_pertences_base64: null,
+          }));
+          localStorage.setItem(LOCAL_STORAGE_CHECKINS, JSON.stringify(lightweightCheckins));
+        } catch (fallbackErr) {
+          console.warn('Cota do localStorage excedida no cache de check-ins:', fallbackErr);
+        }
+      }
+      return;
+    }
+    console.warn('Falha ao gravar check-ins no localStorage:', err);
   }
 }
 
@@ -292,19 +353,13 @@ function getLocalCheckins(): Checkin[] {
   const raw = localStorage.getItem(LOCAL_STORAGE_CHECKINS);
   if (!raw) {
     const initial = getInitialCheckins();
-    localStorage.setItem(LOCAL_STORAGE_CHECKINS, JSON.stringify(initial));
+    saveLocalCheckins(initial);
     return initial;
   }
   try {
     return JSON.parse(raw);
   } catch {
     return getInitialCheckins();
-  }
-}
-
-function saveLocalCheckins(checkins: Checkin[]) {
-  if (typeof window !== 'undefined') {
-    localStorage.setItem(LOCAL_STORAGE_CHECKINS, JSON.stringify(checkins));
   }
 }
 
@@ -440,6 +495,14 @@ export async function deleteDog(id: string): Promise<boolean> {
   return true;
 }
 
+function normalizeCheckinRecord(checkin: Checkin): Checkin {
+  return {
+    ...checkin,
+    is_hotel: Boolean(checkin.is_hotel),
+    foto_pertences_base64: checkin.foto_pertences_base64 || null,
+  };
+}
+
 export async function fetchCheckinsByDate(dateStr: string): Promise<Checkin[]> {
   const supabase = getSupabase();
   if (supabase) {
@@ -451,7 +514,7 @@ export async function fetchCheckinsByDate(dateStr: string): Promise<Checkin[]> {
         .order('hora_entrada', { ascending: false });
 
       if (error) throw error;
-      if (data) return data as Checkin[];
+      if (data) return (data as Checkin[]).map(normalizeCheckinRecord);
     } catch (err) {
       console.warn('Erro ao buscar checkins do Supabase, usando local:', err);
     }
@@ -464,29 +527,51 @@ export async function fetchCheckinsByDate(dateStr: string): Promise<Checkin[]> {
 
   const filtered = checkins
     .filter((c) => c.data === dateStr)
-    .map((c) => ({
-      ...c,
-      dog: dogMap.get(c.dog_id),
-    }));
+    .map((c) =>
+      normalizeCheckinRecord({
+        ...c,
+        dog: dogMap.get(c.dog_id),
+      })
+    );
 
   return filtered.sort((a, b) => b.hora_entrada.localeCompare(a.hora_entrada));
 }
 
+export interface CreateCheckinOptions {
+  dataDate?: string;
+  horaEntrada?: string;
+  observacaoDia?: string | null;
+  isHotel?: boolean;
+  fotoPertencesBase64?: string | null;
+}
+
 export async function createCheckin(
   dogId: string,
-  dataDate?: string,
+  optionsOrDate?: CreateCheckinOptions | string,
   horaEntrada?: string,
   observacaoDia?: string
 ): Promise<Checkin> {
-  const date = dataDate || getTodayDateString();
-  const time = horaEntrada || getCurrentTimeString();
+  const options: CreateCheckinOptions =
+    typeof optionsOrDate === 'object' && optionsOrDate !== null
+      ? optionsOrDate
+      : {
+          dataDate: optionsOrDate,
+          horaEntrada,
+          observacaoDia,
+        };
+
+  const date = options.dataDate || getTodayDateString();
+  const time = options.horaEntrada || getCurrentTimeString();
+  const isHotel = Boolean(options.isHotel);
 
   const payload = {
     dog_id: dogId,
     data: date,
     hora_entrada: time,
     hora_saida: null,
-    observacao_dia: observacaoDia || null,
+    observacao_dia: options.observacaoDia?.trim() || null,
+    is_hotel: isHotel,
+    foto_pertences_base64: isHotel ? options.fotoPertencesBase64 || null : null,
   };
 
   const supabase = getSupabase();
@@ -512,7 +597,7 @@ export async function createCheckin(
         .single();
 
       if (error) throw error;
-      if (data) return data as Checkin;
+      if (data) return normalizeCheckinRecord(data as Checkin);
     } catch (err) {
       if (err instanceof ValidationError) throw err;
       console.warn('Erro ao criar checkin no Supabase, salvando local:', err);
@@ -528,12 +613,12 @@ export async function createCheckin(
 
   const dogs = getLocalDogs();
   const dog = dogs.find((d) => d.id === dogId);
-  const newCheckin: Checkin = {
+  const newCheckin: Checkin = normalizeCheckinRecord({
     id: 'chk_' + Math.random().toString(36).substring(2, 9),
     ...payload,
     dog,
     created_at: new Date().toISOString(),
-  };
+  });
 
   current.unshift(newCheckin);
   saveLocalCheckins(current);
@@ -689,6 +774,8 @@ function getCheckinCompletenessScore(checkin: Checkin): number {
   let score = 0;
   if (checkin.hora_saida) score += 4;
   if (checkin.foto_base64) score += 2;
+  if (checkin.foto_pertences_base64) score += 2;
+  if (checkin.is_hotel) score += 1;
   if (checkin.observacao_dia) score += 1;
   return score;
 }
@@ -808,6 +895,8 @@ export async function syncLocalStorageToSupabase(): Promise<{
     hora_saida: c.hora_saida || null,
     observacao_dia: c.observacao_dia || null,
     foto_base64: c.foto_base64 || null,
+    is_hotel: Boolean(c.is_hotel),
+    foto_pertences_base64: c.foto_pertences_base64 || null,
     created_at: c.created_at || nowIso,
   }));
 

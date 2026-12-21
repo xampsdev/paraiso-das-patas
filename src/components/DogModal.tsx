@@ -10,13 +10,14 @@ import {
   ToggleLeft,
   ToggleRight,
   Camera,
-  Loader2,
+  Image as ImageIcon,
   ZoomIn,
 } from 'lucide-react';
 import { Dog } from '../types';
 import { ConfirmModal } from './ConfirmModal';
 import { DogAvatar } from './DogAvatar';
-import { compressDogAvatar } from '../lib/imageUtils';
+import { PhotoCropModal } from './PhotoCropModal';
+import { PhotoViewerModal } from './PhotoViewerModal';
 
 interface DogModalProps {
   isOpen: boolean;
@@ -63,14 +64,22 @@ export const DogModal: React.FC<DogModalProps> = ({
   const [observacoes, setObservacoes] = useState('');
   const [ativo, setAtivo] = useState(true);
   const [fotoBase64, setFotoBase64] = useState<string | null>(null);
-  const [isProcessingPhoto, setIsProcessingPhoto] = useState(false);
+  const [cropImageUrl, setCropImageUrl] = useState<string | null>(null);
   const [photoError, setPhotoError] = useState<string | null>(null);
-  const [isPhotoLightboxOpen, setIsPhotoLightboxOpen] = useState(false);
+  const [isPhotoViewerOpen, setIsPhotoViewerOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [isDeleteConfirmOpen, setIsDeleteConfirmOpen] = useState(false);
 
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const cameraInputRef = useRef<HTMLInputElement | null>(null);
+  const galleryInputRef = useRef<HTMLInputElement | null>(null);
+
+  const closeCropModal = () => {
+    setCropImageUrl((prev) => {
+      if (prev) URL.revokeObjectURL(prev);
+      return null;
+    });
+  };
 
   useEffect(() => {
     if (dogToEdit) {
@@ -92,19 +101,22 @@ export const DogModal: React.FC<DogModalProps> = ({
     }
     setErrorMsg('');
     setPhotoError(null);
-    setIsProcessingPhoto(false);
-    setIsPhotoLightboxOpen(false);
+    setCropImageUrl((prev) => {
+      if (prev) URL.revokeObjectURL(prev);
+      return null;
+    });
+    setIsPhotoViewerOpen(false);
     setIsDeleteConfirmOpen(false);
   }, [dogToEdit, isOpen]);
 
+  // Libera ObjectURL pendente caso o componente seja desmontado
   useEffect(() => {
-    if (!isPhotoLightboxOpen) return;
-    const handleEsc = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setIsPhotoLightboxOpen(false);
+    return () => {
+      if (cropImageUrl) {
+        URL.revokeObjectURL(cropImageUrl);
+      }
     };
-    window.addEventListener('keydown', handleEsc);
-    return () => window.removeEventListener('keydown', handleEsc);
-  }, [isPhotoLightboxOpen]);
+  }, [cropImageUrl]);
 
   // Phone mask for Brazilian numbers
   const handlePhoneChange = (val: string) => {
@@ -121,31 +133,36 @@ export const DogModal: React.FC<DogModalProps> = ({
     }
   };
 
-  const handlePhotoSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handlePhotoFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    // Limpa o input para permitir reenviar a mesma foto caso o usuário remova e selecione novamente
+    // Limpa o input para permitir reenviar a mesma foto consecutivamente
     e.target.value = '';
     if (!file) return;
 
-    setPhotoError(null);
-    setIsProcessingPhoto(true);
-    try {
-      const compressed = await compressDogAvatar(file);
-      setFotoBase64(compressed);
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Erro ao processar a foto selecionada.';
-      setPhotoError(msg);
-    } finally {
-      setIsProcessingPhoto(false);
+    if (file.type && !file.type.startsWith('image/')) {
+      setPhotoError('Formato inválido. Selecione um arquivo de imagem (JPG, PNG ou WEBP).');
+      return;
     }
+
+    setPhotoError(null);
+    const objectUrl = URL.createObjectURL(file);
+    setCropImageUrl((prev) => {
+      if (prev) URL.revokeObjectURL(prev);
+      return objectUrl;
+    });
+  };
+
+  const handleCropApply = (croppedDataUrl: string) => {
+    setFotoBase64(croppedDataUrl);
+    setPhotoError(null);
+    closeCropModal();
   };
 
   const handleAvatarClick = () => {
-    if (isProcessingPhoto) return;
     if (fotoBase64) {
-      setIsPhotoLightboxOpen(true);
+      setIsPhotoViewerOpen(true);
     } else {
-      fileInputRef.current?.click();
+      galleryInputRef.current?.click();
     }
   };
 
@@ -261,13 +278,21 @@ export const DogModal: React.FC<DogModalProps> = ({
             </div>
           )}
 
-          {/* Foto de Perfil do Pet (sem capture fixo para permitir câmera ou galeria) */}
+          {/* Foto de Perfil do Pet com botões dedicados de Câmera Traseira e Galeria */}
           <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-[#07101d] border border-slate-200 dark:border-slate-700 flex flex-col items-center gap-3">
             <input
-              ref={fileInputRef}
+              ref={cameraInputRef}
               type="file"
               accept="image/*"
-              onChange={handlePhotoSelect}
+              capture="environment"
+              onChange={handlePhotoFileSelect}
+              className="hidden"
+            />
+            <input
+              ref={galleryInputRef}
+              type="file"
+              accept="image/*"
+              onChange={handlePhotoFileSelect}
               className="hidden"
             />
 
@@ -275,8 +300,7 @@ export const DogModal: React.FC<DogModalProps> = ({
               <button
                 type="button"
                 onClick={handleAvatarClick}
-                disabled={isProcessingPhoto}
-                aria-label={fotoBase64 ? 'Ampliar foto do cão' : 'Adicionar foto do cão'}
+                aria-label={fotoBase64 ? 'Ampliar foto do cão' : 'Selecionar foto do cão'}
                 className="relative rounded-full focus:outline-none focus:ring-2 focus:ring-[#142e53] dark:focus:ring-[#fffe42] active:scale-95 transition"
               >
                 <DogAvatar
@@ -284,12 +308,7 @@ export const DogModal: React.FC<DogModalProps> = ({
                   foto={fotoBase64}
                   size="lg"
                 />
-                {isProcessingPhoto && (
-                  <div className="absolute inset-0 rounded-full bg-black/60 flex items-center justify-center">
-                    <Loader2 className="w-6 h-6 text-[#fffe42] animate-spin" />
-                  </div>
-                )}
-                {fotoBase64 && !isProcessingPhoto && (
+                {fotoBase64 && (
                   <span className="absolute -bottom-0.5 -right-0.5 w-7 h-7 rounded-full bg-[#142e53] dark:bg-[#fffe42] text-white dark:text-[#07101d] border-2 border-white dark:border-[#0d1c31] flex items-center justify-center shadow">
                     <ZoomIn className="w-3.5 h-3.5 stroke-[2.5]" />
                   </span>
@@ -297,41 +316,43 @@ export const DogModal: React.FC<DogModalProps> = ({
               </button>
             </div>
 
-            {isProcessingPhoto ? (
-              <p className="text-xs font-bold text-slate-600 dark:text-slate-300 flex items-center gap-1.5">
-                <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                <span>Comprimindo foto...</span>
-              </p>
-            ) : (
-              <div className="flex flex-wrap items-center justify-center gap-2">
+            <div className="flex flex-wrap items-center justify-center gap-2 w-full">
+              <button
+                type="button"
+                onClick={() => cameraInputRef.current?.click()}
+                className="min-h-[44px] flex-1 inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#142e53] dark:bg-[#fffe42] text-white dark:text-[#07101d] font-extrabold text-xs hover:opacity-90 transition active:scale-95"
+              >
+                <Camera className="w-4 h-4 stroke-[2.25]" />
+                <span>Tirar Foto</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => galleryInputRef.current?.click()}
+                className="min-h-[44px] flex-1 inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-white dark:bg-[#0d1c31] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white font-bold text-xs hover:bg-slate-100 dark:hover:bg-slate-800 transition active:scale-95"
+              >
+                <ImageIcon className="w-4 h-4" />
+                <span>Galeria</span>
+              </button>
+
+              {fotoBase64 && (
                 <button
                   type="button"
-                  onClick={() => fileInputRef.current?.click()}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white dark:bg-[#0d1c31] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white font-bold text-xs hover:bg-slate-100 dark:hover:bg-slate-800 transition active:scale-95"
+                  onClick={() => {
+                    setFotoBase64(null);
+                    setPhotoError(null);
+                  }}
+                  className="min-h-[44px] w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-red-50 dark:bg-red-950 border border-red-300 dark:border-red-500 text-red-700 dark:text-red-400 font-bold text-xs hover:bg-red-100 dark:hover:bg-red-900 transition active:scale-95"
                 >
-                  <Camera className="w-3.5 h-3.5" />
-                  <span>{fotoBase64 ? 'Alterar foto' : 'Adicionar foto'}</span>
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span>Remover foto</span>
                 </button>
+              )}
+            </div>
 
-                {fotoBase64 && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setFotoBase64(null);
-                      setPhotoError(null);
-                    }}
-                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-red-50 dark:bg-red-950 border border-red-300 dark:border-red-500 text-red-700 dark:text-red-400 font-bold text-xs hover:bg-red-100 dark:hover:bg-red-900 transition active:scale-95"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                    <span>Remover foto</span>
-                  </button>
-                )}
-              </div>
-            )}
-
-            {fotoBase64 && !isProcessingPhoto && (
+            {fotoBase64 && (
               <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                Toque na foto para ampliar.
+                Toque na foto para ampliar com zoom.
               </p>
             )}
 
@@ -462,7 +483,7 @@ export const DogModal: React.FC<DogModalProps> = ({
               <button
                 type="button"
                 onClick={() => setIsDeleteConfirmOpen(true)}
-                disabled={isSubmitting || isProcessingPhoto}
+                disabled={isSubmitting}
                 className="p-3 rounded-2xl bg-red-500 hover:bg-red-400 text-white transition active:scale-95 disabled:opacity-50"
                 title="Excluir cão"
               >
@@ -481,7 +502,7 @@ export const DogModal: React.FC<DogModalProps> = ({
 
             <button
               type="submit"
-              disabled={isSubmitting || isProcessingPhoto}
+              disabled={isSubmitting}
               className="flex-1 py-3 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-[#07101d] font-black text-sm shadow-md flex items-center justify-center gap-1.5 transition active:scale-95 disabled:opacity-50"
             >
               <Check className="w-4 h-4 stroke-[3]" />
@@ -491,43 +512,23 @@ export const DogModal: React.FC<DogModalProps> = ({
         </form>
       </div>
 
-      {/* Lightbox de Foto Ampliada */}
-      {isPhotoLightboxOpen && fotoBase64 && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label={`Foto ampliada de ${nome || dogToEdit?.nome || 'pet'}`}
-          onClick={(e) => {
-            e.stopPropagation();
-            setIsPhotoLightboxOpen(false);
-          }}
-          className="fixed inset-0 z-[60] flex items-center justify-center bg-black/90 p-4"
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="relative w-full max-w-xs bg-white dark:bg-[#0d1c31] border border-slate-200 dark:border-slate-700 rounded-3xl p-4 shadow-2xl space-y-3"
-          >
-            <div className="flex items-center justify-between gap-2">
-              <h4 className="text-sm font-black text-slate-900 dark:text-white truncate">
-                {nome || dogToEdit?.nome || 'Foto do Pet'}
-              </h4>
-              <button
-                type="button"
-                onClick={() => setIsPhotoLightboxOpen(false)}
-                aria-label="Fechar foto ampliada"
-                className="p-1.5 rounded-full bg-slate-100 dark:bg-[#07101d] border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-            <img
-              src={fotoBase64}
-              alt={nome || dogToEdit?.nome || 'Foto do Pet'}
-              className="w-full aspect-square object-cover rounded-2xl border border-slate-200 dark:border-slate-700"
-            />
-          </div>
-        </div>
-      )}
+      {/* Modal de Enquadramento e Recorte antes de salvar */}
+      <PhotoCropModal
+        isOpen={Boolean(cropImageUrl)}
+        imageUrl={cropImageUrl}
+        dogName={nome || dogToEdit?.nome}
+        onApply={handleCropApply}
+        onCancel={closeCropModal}
+      />
+
+      {/* Modal de Visualização em Tela Cheia com Zoom Interativo */}
+      <PhotoViewerModal
+        isOpen={isPhotoViewerOpen && Boolean(fotoBase64)}
+        imageUrl={fotoBase64}
+        title={nome || dogToEdit?.nome || 'Foto do Pet'}
+        subtitle={raca.trim() || undefined}
+        onClose={() => setIsPhotoViewerOpen(false)}
+      />
 
       <ConfirmModal
         isOpen={isDeleteConfirmOpen}

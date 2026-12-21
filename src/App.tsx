@@ -31,8 +31,7 @@ import { ConfigView } from './components/ConfigView';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { ReportExportModal } from './components/ReportExportModal';
 import { TutorPortalView, extractStatusDogIdFromPath } from './components/TutorPortalView';
-import { ConfirmModal } from './components/ConfirmModal';
-import { DogAvatar } from './components/DogAvatar';
+import { CheckInModal, CheckInConfirmPayload } from './components/CheckInModal';
 import { Check } from 'lucide-react';
 
 export default function App() {
@@ -148,27 +147,32 @@ function AdminPanelApp() {
     }
   };
 
-  // Execução real do Check-in após confirmação explícita no modal
-  const handleCheckIn = async (dog: Dog) => {
+  // Execução real do Check-in após confirmação explícita no modal (Creche ou Hotel)
+  const handleCheckIn = async (dog: Dog, payload: CheckInConfirmPayload) => {
     const nowTime = getCurrentTimeString().substring(0, 5);
     try {
-      const newChk = await createCheckin(dog.id);
+      const newChk = await createCheckin(dog.id, {
+        isHotel: payload.is_hotel,
+        fotoPertencesBase64: payload.foto_pertences_base64,
+        observacaoDia: payload.observacao_dia,
+      });
       setTodayCheckins((prev) => [newChk, ...prev.filter((c) => c.dog_id !== dog.id)]);
       if (selectedDate === getTodayDateString()) {
         setHistoryCheckins((prev) => [newChk, ...prev.filter((c) => c.dog_id !== dog.id)]);
       }
-      showToast(`🐾 ${dog.nome}: Entrada confirmada às ${nowTime}!`);
+      const modeLabel = payload.is_hotel ? 'Hotel' : 'Creche';
+      showToast(`🐾 ${dog.nome}: Entrada (${modeLabel}) confirmada às ${nowTime}!`);
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Falha no check-in';
       showToast(`Erro: ${msg}`);
     }
   };
 
-  const handleConfirmCheckIn = async () => {
+  const handleConfirmCheckIn = async (payload: CheckInConfirmPayload) => {
     if (!pendingCheckInDog || isConfirmingCheckIn) return;
     setIsConfirmingCheckIn(true);
     try {
-      await handleCheckIn(pendingCheckInDog);
+      await handleCheckIn(pendingCheckInDog, payload);
     } finally {
       setIsConfirmingCheckIn(false);
       setPendingCheckInDog(null);
@@ -378,37 +382,11 @@ function AdminPanelApp() {
         dogs={dogs}
       />
 
-      {/* Modal de Confirmação de Check-in (Swipe-to-Action) */}
-      <ConfirmModal
+      {/* Modal de Confirmação de Check-in (Creche vs Hotel + Pertences) */}
+      <CheckInModal
         isOpen={Boolean(pendingCheckInDog)}
-        title="Confirmar check-in?"
-        icon={
-          pendingCheckInDog ? (
-            <DogAvatar
-              nome={pendingCheckInDog.nome}
-              foto={pendingCheckInDog.foto_base64}
-              size="md"
-            />
-          ) : undefined
-        }
-        description={
-          pendingCheckInDog ? (
-            <>
-              <span>
-                Registrar a entrada de{' '}
-                <strong className="text-slate-900 dark:text-white">{pendingCheckInDog.nome}</strong>{' '}
-                agora?
-              </span>
-              <span className="block mt-1 text-xs text-slate-500 dark:text-slate-400">
-                Tutor(a): <strong className="text-slate-700 dark:text-slate-200">{pendingCheckInDog.tutor_nome}</strong>
-              </span>
-            </>
-          ) : null
-        }
-        confirmLabel="SIM"
-        cancelLabel="NÃO"
-        variant="success"
-        isLoading={isConfirmingCheckIn}
+        dog={pendingCheckInDog}
+        isSubmitting={isConfirmingCheckIn}
         onConfirm={handleConfirmCheckIn}
         onCancel={() => {
           if (!isConfirmingCheckIn) setPendingCheckInDog(null);
